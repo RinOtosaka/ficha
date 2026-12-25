@@ -3,6 +3,13 @@
 <script type="module">
 import OBR from "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk@3.1.0/+esm";
 OBR.onReady(() => {
-  OBR.broadcast.onMessage("com.exemplo.ficha/roll", (e) => OBR.notification.show(String(e.data)));
+  OBR.broadcast.onMessage("com.exemplo.ficha/roll", (e) => {
+    const message = String(e.data);
+    try { // guarda o histórico, mesmo com o painel fechado
+      const log = JSON.parse(localStorage.getItem("ficha-log") ?? "[]");
+      localStorage.setItem("ficha-log", JSON.stringify([message, ...log].slice(0, 20)));
+    } catch {}
+    OBR.notification.show(message);
+  });
 });
 </script>
