@@ -8,7 +8,7 @@ const shown = new Map();
 let queue = Promise.resolve();
 function notify(key, message) {
   queue = queue.then(async () => {
-    if (shown.has(key)) await OBR.notification.close(shown.get(key)).catch(() => {});
+    if (shown.has(key)) OBR.notification.close(shown.get(key)).catch(() => {});
     shown.set(key, await OBR.notification.show(message));
   }).catch(console.error);
 }
