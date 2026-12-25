@@ -1,0 +1,7 @@
+{
+  "name": "Ficha D&D 5e",
+  "version": "1.0.0",
+  "manifest_version": 1,
+  "background_url": "/ficha/background.html",
+  "action": { "title": "Ficha D&D 5e", "icon": "/ficha/icon.svg", "popover": "/ficha/index.html", "width": 340, "height": 600 }
+}

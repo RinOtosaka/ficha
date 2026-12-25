@@ -1,0 +1,8 @@
+<!doctype html>
+<meta charset="utf-8">
+<script type="module">
+import OBR from "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk@3.1.0/+esm";
+OBR.onReady(() => {
+  OBR.broadcast.onMessage("com.exemplo.ficha/roll", (e) => OBR.notification.show(String(e.data)));
+});
+</script>
