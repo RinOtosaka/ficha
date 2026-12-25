@@ -44,6 +44,7 @@
 <h3>Resistência contra a morte</h3>
 <div class="death"><span>Sucessos</span><span id="death-success"></span></div>
 <div class="death"><span>Falhas</span><span id="death-fail"></span></div>
+<button id="rollDeath">Rolar resistência contra a morte</button>
 <h3>Atributos (teste · salvaguarda ☑ = proficiente)</h3>
 <div id="abilities"></div>
 <h3>Perícias (– sem · P proficiente · E especialista)</h3>
@@ -159,8 +160,45 @@ function d20(label, bonus) {
   send(`${label}${tag}: ${formatRoll(rolls, bonus, value + bonus)}${nat}`);
 }
 
-// Aceita somas como 1d8+2d6+3. No crítico, dobra a quantidade de dados
-function rollDice(expression, crit = false) {
+function showDeathMarks() {
+  for (const kind of ["success", "fail"]) {
+    [...$(`death-${kind}`).children].forEach((box, i) => (box.checked = i < sheet.death[kind]));
+  }
+}
+
+// D&D 5e 2014: 10+ é sucesso, 1 natural são duas falhas, 20 natural recupera 1 PV
+function deathSave() {
+  if (sheet.hp > 0) return warn("Só se rola resistência contra a morte com 0 PV.");
+  if (sheet.death.fail >= 3) return warn("O personagem já tem 3 falhas.");
+  if (sheet.death.success >= 3) return warn("O personagem já está estável.");
+  const mode = $("mode").value;
+  const rolls = mode ? [die(20), die(20)] : [die(20)];
+  const value = mode === "dis" ? Math.min(...rolls) : Math.max(...rolls);
+  const tag = mode === "adv" ? " (vantagem)" : mode === "dis" ? " (desvantagem)" : "";
+  let outcome, regained = false;
+  if (value === 20 && sheet.hpmax > 0) {
+    regained = true;
+    sheet.hp = 1;
+    sheet.death = { success: 0, fail: 0 };
+    $("hp").value = 1;
+    outcome = "20 natural! Recupera 1 PV";
+  } else {
+    const kind = value >= 10 ? "success" : "fail";
+    const total = Math.min(3, sheet.death[kind] + (value === 1 ? 2 : 1));
+    sheet.death = { ...sheet.death, [kind]: total };
+    outcome = value === 1 ? "1 natural, duas falhas" : kind === "success" ? "sucesso" : "falha";
+    outcome += ` (${total}/3)`;
+    if (total === 3) outcome += kind === "success" ? " · estável" : " · morreu";
+  }
+  showDeathMarks();
+  save(regained);
+  send(`Resistência contra a morte${tag}: ${formatRoll(rolls, 0, value)} · ${outcome}`);
+}
+
+// Aceita somas como 1d8+2d6+3. No crítico, dobra a quantidade de dados.
+// Com vantagem ou desvantagem, cada grupo somado rola ao menos 2 dados e vale só o maior ou o menor
+// (no crítico, duas vezes). Dados subtraídos são sempre somados entre si.
+function rollDice(expression, crit = false, mode = "") {
   const text = String(expression).replace(/\s/g, "").toLowerCase();
   if (!/^(\d{0,2}d\d{1,3}|\d{1,3})([+-](\d{0,2}d\d{1,3}|\d{1,3}))*$/.test(text)) return null;
   let total = 0, bonus = 0;
@@ -168,19 +206,24 @@ function rollDice(expression, crit = false) {
   for (const [, op, count, sides, flat] of text.matchAll(/([+-]?)(?:(\d*)d(\d+)|(\d+))/g)) {
     const factor = op === "-" ? -1 : 1;
     if (flat) { bonus += factor * Number(flat); total += factor * Number(flat); continue; }
-    for (let i = 0; i < Number(count || 1) * (crit ? 2 : 1); i++) {
-      const value = die(Number(sides));
-      (factor < 0 ? minus : rolls).push(value);
-      total += factor * value;
+    const pick = factor > 0 && Number(count || 1) > 0 ? mode : "";
+    const amount = pick ? Math.max(2, Number(count || 1)) : Number(count || 1);
+    for (let time = 0; time < (crit ? 2 : 1); time++) {
+      const values = Array.from({ length: amount }, () => die(Number(sides)));
+      (factor < 0 ? minus : rolls).push(...values);
+      if (pick) total += pick === "dis" ? Math.min(...values) : Math.max(...values);
+      else total += factor * values.reduce((sum, value) => sum + value, 0);
     }
   }
   return { total, rolls, minus, bonus };
 }
 
 function announceDice(label, expression, crit) {
-  const r = rollDice(expression, crit);
+  const mode = $("mode").value;
+  const r = rollDice(expression, crit, mode);
   if (!r) return warn("Use o formato 2d6+3.");
-  send(`${label}${crit ? " (crítico)" : ""}: ${formatRoll(r.rolls, r.bonus, r.total, r.minus)}`);
+  const tag = mode === "adv" ? " (vantagem)" : mode === "dis" ? " (desvantagem)" : "";
+  send(`${label}${crit ? " (crítico)" : ""}${tag}: ${formatRoll(r.rolls, r.bonus, r.total, r.minus)}`);
 }
 
 function renderActions() {
@@ -411,11 +454,12 @@ function build(players) {
     }));
     boxes.forEach((box, i) => (box.onchange = () => {
       sheet.death = { ...sheet.death, [kind]: box.checked ? i + 1 : i };
-      boxes.forEach((other, j) => (other.checked = j < sheet.death[kind]));
+      showDeathMarks();
       save();
     }));
     $(`death-${kind}`).append(...boxes);
   }
+  $("rollDeath").onclick = deathSave;
   $("hidden").checked = sheet.hidden;
   $("hidden").onchange = () => { sheet.hidden = $("hidden").checked; save(); };
   $("owner").append(new Option("Só o mestre", ""), ...players.map((p) => new Option(p.name, p.id)));
