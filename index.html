@@ -14,8 +14,11 @@
   details input { width: 100%; box-sizing: border-box; margin-top: 4px; }
   .act { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; align-items: center; }
   .act b { flex: 1; }
+  .backup { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 6px; }
+  .backup select { flex: 1; min-width: 0; }
+  .backup textarea { width: 100%; box-sizing: border-box; font: 11px monospace; background: #333; color: #eee; border: 1px solid #555; border-radius: 5px; }
+  #sheet > details, #msg details { margin-top: 10px; }
   #log { font-size: 12px; color: #bbb; }
-  #result { position: sticky; bottom: 0; background: #3b3366; padding: 8px; border-radius: 6px; margin-top: 8px; }
 </style>
 <div id="msg">Carregando...</div>
 <div id="sheet"></div>
@@ -46,7 +49,6 @@
 <h3>Outros dados</h3>
 <div class="top"><input id="dice" placeholder="ex.: 1d8+3"><button id="rollDice">Rolar</button></div>
 </template>
-<div id="result">Clique para rolar.</div>
 <h3>Últimas rolagens</h3>
 <div id="log"></div>
 <script type="module">
@@ -70,6 +72,8 @@ const openActions = new Set();
 const clone = (v) => JSON.parse(JSON.stringify(v));
 let sheet, save, isGM, me, lastId = null, signature = "";
 let labels = []; // atualizam os bônus nos botões
+let backupOpen = false;
+const SAVES_KEY = "ficha-saves"; // fichas salvas neste navegador
 
 const mod = (a) => Math.floor(((sheet.scores[a] ?? 10) - 10) / 2);
 const prof = () => 2 + Math.floor((Math.max(1, sheet.level) - 1) / 4);
@@ -80,7 +84,7 @@ const skillBonus = ([name, a]) => mod(a) + prof() * (sheet.skills[name] ?? 0);
 // O Owl Trackers só é alterado quando o PV foi editado na ficha.
 function saver(id, data) {
   let timer, hpChanged = false;
-  return (hp = false) => {
+  const schedule = (hp = false) => {
     hpChanged ||= hp;
     clearTimeout(timer);
     timer = setTimeout(() => {
@@ -88,6 +92,8 @@ function saver(id, data) {
       hpChanged = false;
     }, 400);
   };
+  schedule.cancel = () => clearTimeout(timer);
+  return schedule;
 }
 
 async function write(id, data, hpChanged = false) {
@@ -101,7 +107,7 @@ async function write(id, data, hpChanged = false) {
     });
   } catch (error) {
     console.error(error);
-    $("result").textContent = "Sem permissão para alterar este token. Peça ao mestre.";
+    warn("Sem permissão para alterar este token. Peça ao mestre.");
   }
 }
 
@@ -111,11 +117,16 @@ function update() {
   $("info").textContent = `Prof. ${sign(prof())} · Perc. passiva ${perception}`;
 }
 
+// Avisos aparecem só para quem clicou e não entram no histórico
+function warn(text) {
+  return OBR.broadcast.sendMessage("com.exemplo.ficha/warn", text, { destination: "LOCAL" });
+}
+
 async function send(text) {
   const message = `${sheet.name || "Personagem"} · ${text}`;
-  $("result").textContent = message;
-  if (isGM && $("secret").checked) return;
-  await OBR.broadcast.sendMessage("com.exemplo.ficha/roll", message, { destination: "ALL" });
+  // rolagem secreta: notificação e histórico só para o mestre
+  const destination = isGM && $("secret").checked ? "LOCAL" : "ALL";
+  await OBR.broadcast.sendMessage("com.exemplo.ficha/roll", message, { destination });
 }
 
 function d20(label, bonus) {
@@ -147,16 +158,16 @@ function rollDice(expression, crit = false) {
 
 function announceDice(label, expression, crit) {
   const r = rollDice(expression, crit);
-  if (!r) return ($("result").textContent = "Use o formato 2d6+3.");
+  if (!r) return warn("Use o formato 2d6+3.");
   send(`${label}${crit ? " (crítico)" : ""}: ${r.total} [${r.rolls.join(", ")}] ${r.text}`);
 }
 
 function renderActions() {
   $("actions").replaceChildren(...sheet.actions.map((action) => {
     const attack = () => {
-      if (action.bonus.trim() === "") return $("result").textContent = "Preencha o bônus de ataque.";
+      if (action.bonus.trim() === "") return warn("Preencha o bônus de ataque.");
       const bonus = Number(action.bonus);
-      if (Number.isNaN(bonus)) return $("result").textContent = "O bônus de ataque deve ser um número, como 5.";
+      if (Number.isNaN(bonus)) return warn("O bônus de ataque deve ser um número, como 5.");
       d20(`${action.name || "Ataque"} (ataque)`, bonus);
     };
     const title = el("b", { textContent: action.name || "Sem nome" });
@@ -186,6 +197,148 @@ function renderActions() {
     wrapper.append(buttons, box);
     return wrapper;
   }));
+}
+
+// Converte um save ou arquivo em uma ficha válida (sem dono nem "oculta", que são do token)
+function normalize(raw) {
+  const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
+  if (!isObject(raw) || !isObject(raw.scores) || !Array.isArray(raw.actions)) return null;
+  const number = (v, fallback) => (Number.isFinite(Number(v)) ? Number(v) : fallback);
+  const text = (v) => (typeof v === "string" || typeof v === "number" ? String(v) : "");
+  const base = blank();
+  const data = {
+    name: text(raw.name),
+    scores: raw.scores,
+    saves: isObject(raw.saves) ? raw.saves : {},
+    skills: isObject(raw.skills) ? raw.skills : {},
+    actions: raw.actions.filter(isObject).map((a, i) => ({
+      id: text(a.id) || `${Date.now()}-${i}`,
+      name: text(a.name), bonus: text(a.bonus), dice: text(a.dice), note: text(a.note),
+    })),
+  };
+  for (const key of ["level", "hp", "hpmax", "ac"]) data[key] = number(raw[key], base[key]);
+  return data;
+}
+
+function readSaves() {
+  try { return JSON.parse(localStorage.getItem(SAVES_KEY)) ?? {}; } catch { return {}; }
+}
+
+function writeSaves(saves) {
+  try {
+    localStorage.setItem(SAVES_KEY, JSON.stringify(saves));
+    return true;
+  } catch { return false; }
+}
+
+// Painel de salvar/carregar. Sem "current" (token vazio), mostra só o carregamento.
+function backupPanel(current, load) {
+  const status = el("div", { className: "backup" });
+  const say = (text) => (status.textContent = text);
+  const row = (...nodes) => {
+    const node = el("div", { className: "backup" });
+    node.append(...nodes);
+    return node;
+  };
+  // Botão que exige um segundo clique (o iframe do Owlbear pode bloquear confirm())
+  const confirmButton = (label, ready, action) => {
+    let armed;
+    const node = el("button", { textContent: label });
+    const reset = () => { armed = clearTimeout(armed); node.textContent = label; };
+    node.onclick = () => {
+      if (!ready()) return say("Escolha uma ficha salva.");
+      if (armed) { reset(); return action(); }
+      node.textContent = "Confirmar?";
+      armed = setTimeout(reset, 3000);
+    };
+    return node;
+  };
+
+  const list = el("select");
+  const refresh = (selected = "") => {
+    const names = Object.keys(readSaves()).sort((a, b) => a.localeCompare(b));
+    list.replaceChildren(
+      new Option(names.length ? "Escolha uma ficha salva" : "Nenhuma ficha salva", ""),
+      ...names.map((n) => new Option(n, n)));
+    list.value = selected;
+  };
+  refresh();
+
+  const apply = (raw) => {
+    const data = normalize(raw);
+    if (!data) return say("Isso não é uma ficha válida.");
+    load(data);
+  };
+  const applyText = (text) => {
+    try { apply(JSON.parse(text)); } catch { say("Isso não é uma ficha válida."); }
+  };
+  const loadSaved = () => apply(readSaves()[list.value]);
+  const picked = () => list.value !== "";
+
+  const file = el("input", { type: "file", accept: ".json,application/json", hidden: true });
+  file.onchange = async () => {
+    const chosen = file.files[0];
+    if (!chosen) return;
+    if (chosen.size > 100000) return say("Arquivo grande demais para ser uma ficha.");
+    const text = await chosen.text();
+    file.value = "";
+    applyText(text);
+  };
+  const area = el("textarea", { rows: 3, placeholder: "Ou cole aqui o texto de uma ficha" });
+
+  const box = el("details", { open: backupOpen });
+  box.ontoggle = () => (backupOpen = box.open);
+  box.append(el("summary", { textContent: current ? "Salvar e carregar ficha" : "Carregar ficha" }));
+
+  if (current) {
+    const exported = () => JSON.stringify(normalize(current), null, 2);
+    box.append(row(
+      el("button", { textContent: "Salvar ficha", onclick: () => {
+        const name = current.name.trim();
+        if (!name) return say("Dê um nome ao personagem antes de salvar.");
+        const saves = readSaves();
+        const existed = Object.hasOwn(saves, name);
+        saves[name] = normalize(current);
+        if (!writeSaves(saves)) return say("O navegador não permitiu salvar. Use Baixar ou Copiar.");
+        refresh(name);
+        say(existed ? `"${name}" atualizada.` : `"${name}" salva.`);
+      } }),
+      el("button", { textContent: "Baixar arquivo", onclick: () => {
+        const url = URL.createObjectURL(new Blob([exported()], { type: "application/json" }));
+        const fileName = (current.name.trim() || "ficha").replace(/[\\/:*?"<>|]/g, "-");
+        el("a", { href: url, download: `${fileName}.json` }).click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        say("Se o download não começar, use Copiar texto.");
+      } }),
+      el("button", { textContent: "Copiar texto", onclick: async () => {
+        try {
+          await navigator.clipboard.writeText(exported());
+          say("Texto da ficha copiado.");
+        } catch {
+          area.value = exported();
+          area.select();
+          say("Copie o texto selecionado (Ctrl+C).");
+        }
+      } })));
+  }
+
+  // Sobre uma ficha existente, carregar pede confirmação
+  const loadButton = current
+    ? confirmButton("Carregar", picked, loadSaved)
+    : el("button", { textContent: "Carregar", onclick: () => (picked() ? loadSaved() : say("Escolha uma ficha salva.")) });
+  box.append(
+    row(list, loadButton, confirmButton("Apagar", picked, () => {
+      const saves = readSaves();
+      delete saves[list.value];
+      writeSaves(saves);
+      refresh();
+      say("Ficha salva apagada.");
+    })),
+    row(el("button", { textContent: "Abrir arquivo", onclick: () => file.click() }), file),
+    row(area, el("button", { textContent: "Carregar texto", onclick: () => applyText(area.value) })),
+    status);
+  if (current) box.append(el("small", { textContent: "Carregar substitui a ficha deste token." }));
+  return box;
 }
 
 function el(tag, props = {}) {
@@ -251,7 +404,7 @@ function build(players) {
 function showLog() {
   let log = [];
   try { log = JSON.parse(localStorage.getItem("ficha-log") ?? "[]"); } catch {}
-  $("log").replaceChildren(...log.map((text) => el("div", { textContent: text })));
+  $("log").replaceChildren(...log.slice(0, 15).map((text) => el("div", { textContent: text })));
 }
 
 async function render() {
@@ -263,13 +416,12 @@ async function render() {
   }
   const players = await OBR.party.getPlayers();
   const self = { id: me, name: await OBR.player.getName() };
-  const old = (await OBR.room.getMetadata())[`com.exemplo.ficha/${me}`];
   const data = item?.metadata[KEY];
   const bar = hpBar(item?.metadata[HP_KEY]);
   const next = JSON.stringify([item?.id, item?.type, data, bar?.value, bar?.max, players.map((p) => [p.id, p.name])]);
   if (next === signature) return;
   // não redesenha enquanto a pessoa digita na ficha do mesmo token
-  const typing = document.activeElement?.matches("#sheet input:not([type=checkbox])");
+  const typing = document.activeElement?.matches("#sheet input:not([type=checkbox]), #sheet textarea, #msg textarea");
   if (typing && signature.startsWith(`["${item?.id}"`)) return;
   signature = next;
   const mode = $("mode")?.value ?? "";
@@ -279,9 +431,13 @@ async function render() {
 
   if (item?.type !== "IMAGE") return ($("msg").textContent = "Selecione um token no mapa.");
   if (!data) {
-    const create = (base) => write(item.id, { ...blank(), name: item.text?.plainText || item.name, ...base, owner: isGM ? "" : me });
-    $("msg").append(el("button", { textContent: "Criar ficha neste token", onclick: () => create() }));
-    if (old) $("msg").append(" ", el("button", { textContent: "Usar minha ficha antiga", onclick: () => create(old) }));
+    const create = (base, hpChanged) => {
+      document.activeElement?.blur();
+      write(item.id, { ...blank(), name: item.text?.plainText || item.name, ...base, owner: isGM ? "" : me }, hpChanged);
+    };
+    $("msg").append(
+      el("button", { textContent: "Criar ficha neste token", onclick: () => create() }),
+      backupPanel(null, (loaded) => create(loaded, true)));
     return;
   }
   const mine = data.owner === me;
@@ -292,6 +448,13 @@ async function render() {
   save = saver(item.id, sheet);
   $("sheet").append($("tpl").content.cloneNode(true));
   build(isGM ? [self, ...players] : []);
+  const current = sheet, saveCurrent = save;
+  $("sheet").append(backupPanel(current, (loaded) => {
+    saveCurrent.cancel(); // uma edição pendente não pode sobrescrever a ficha carregada
+    document.activeElement?.blur();
+    signature = ""; // força redesenhar a ficha
+    write(item.id, { ...current, ...loaded }, true); // mantém dono e "oculta" do token
+  }));
   $("mode").value = mode;
   $("link").textContent = bar ? "♥ PV ligado ao Owl Trackers" : "";
   if (!isGM) document.querySelectorAll("#sheet .gm").forEach((n) => n.remove());
