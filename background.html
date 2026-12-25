@@ -2,6 +2,7 @@
 <meta charset="utf-8">
 <script type="module">
 import OBR from "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk@3.1.0/+esm";
+import { tocar } from "./sons.js";
 
 // Cada jogador substitui só a própria notificação anterior; as dos outros continuam na tela
 const shown = new Map();
@@ -14,6 +15,7 @@ function notify(key, message) {
 }
 
 OBR.onReady(() => {
+  OBR.broadcast.onMessage("com.exemplo.ficha/som", (e) => tocar(e.data?.type, e.data?.crit).catch(console.error));
   OBR.broadcast.onMessage("com.exemplo.ficha/warn", (e) => notify("aviso", String(e.data)));
   OBR.broadcast.onMessage("com.exemplo.ficha/roll", (e) => {
     const message = String(e.data);

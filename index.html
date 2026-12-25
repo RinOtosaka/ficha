@@ -75,6 +75,7 @@
   <button id="init"></button>
 </div>
 <label class="row gm"><input id="secret" type="checkbox"> Rolagem secreta</label>
+<label class="row">Volume dos efeitos <input id="vol" type="range" min="0" max="100"></label>
 <nav><button data-tab="combat">Combate</button><button data-tab="tests">Testes</button><button data-tab="info">Ficha</button></nav>
 <section data-pane="combat">
   <h3>Ataques e magias</h3>
@@ -102,6 +103,7 @@
 </section>
 </template>
 <script type="module">
+import { SONS, tocar, volume } from "./sons.js";
 import OBR from "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk@3.1.0/+esm";
 
 const ABILITIES = { for: "Força", des: "Destreza", con: "Constituição", int: "Inteligência", sab: "Sabedoria", car: "Carisma" };
@@ -264,10 +266,11 @@ function rollDice(expression, crit = false, mode = "") {
   return { total, rolls, minus, bonus };
 }
 
-function announceDice(label, expression, crit) {
+function announceDice(label, expression, crit, type) {
   const r = rollDice(expression, crit, mode);
   if (!r) return warn("Use o formato 2d6+3.");
   const tag = mode === "adv" ? " (vantagem)" : mode === "dis" ? " (desvantagem)" : "";
+  if (SONS[type]) OBR.broadcast.sendMessage("com.exemplo.ficha/som", { type, crit: !!crit }, { destination: isGM && secret ? "LOCAL" : "ALL" }).catch(console.error);
   send(`${label}${crit ? " (crítico)" : ""}${tag}: ${formatRoll(r.rolls, r.bonus, r.total, r.minus)}`);
 }
 
@@ -283,8 +286,8 @@ function renderActions() {
     const buttons = el("div", { className: "act" });
     buttons.append(title,
       el("button", { textContent: "Atacar", onclick: attack }),
-      el("button", { textContent: "Dano/Cura", onclick: () => announceDice(action.name, action.dice) }),
-      el("button", { textContent: "Crítico", onclick: () => announceDice(action.name, action.dice, true) }),
+      el("button", { textContent: "Dano/Cura", onclick: () => announceDice(action.name, action.dice, false, action.type) }),
+      el("button", { textContent: "Crítico", onclick: () => announceDice(action.name, action.dice, true, action.type) }),
       el("button", { textContent: "Anunciar", onclick: () => send(`usa ${action.name}${action.note ? `: ${action.note}` : ""}`) }));
     const box = el("details", { open: openActions.has(action.id) });
     box.ontoggle = () => (box.open ? openActions.add(action.id) : openActions.delete(action.id));
@@ -298,6 +301,12 @@ function renderActions() {
       };
       box.append(input);
     }
+    const select = el("select", { ariaLabel: "Tipo de dano (define o som)" });
+    select.append(el("option", { value: "", textContent: "Tipo de dano: sem som" }),
+      ...Object.entries(SONS).map(([value, [textContent]]) => el("option", { value, textContent })));
+    select.value = action.type ?? "";
+    select.onchange = () => { action.type = select.value; save(); };
+    box.append(select, el("button", { textContent: "Ouvir som", onclick: () => tocar(select.value) }));
     box.append(el("button", { textContent: "Apagar", onclick: () => {
       sheet.actions = sheet.actions.filter((a) => a !== action);
       renderActions(); save();
@@ -322,7 +331,7 @@ function normalize(raw) {
     skills: isObject(raw.skills) ? raw.skills : {},
     actions: raw.actions.filter(isObject).map((a, i) => ({
       id: text(a.id) || `${Date.now()}-${i}`,
-      name: text(a.name), bonus: text(a.bonus), dice: text(a.dice), note: text(a.note),
+      name: text(a.name), bonus: text(a.bonus), dice: text(a.dice), note: text(a.note), type: text(a.type),
     })),
   };
   const marks = (v) => Math.min(3, Math.max(0, Math.trunc(number(v, 0))));
@@ -486,7 +495,7 @@ function build(players) {
   }
   $("addAction").onclick = () => {
     const id = `${Date.now()}`;
-    sheet.actions.push({ id, name: "", bonus: "", dice: "", note: "" });
+    sheet.actions.push({ id, name: "", bonus: "", dice: "", note: "", type: "" });
     openActions.add(id);
     renderActions(); save();
   };
@@ -550,6 +559,8 @@ function build(players) {
   $("secret").checked = secret;
   $("secret").onchange = () => (secret = $("secret").checked);
   $("rollDice").onclick = () => announceDice("Dados", $("dice").value);
+  $("vol").value = volume() * 100;
+  $("vol").onchange = () => { try { localStorage.setItem("ficha-volume", $("vol").value); } catch {} };
   update();
 }
 
