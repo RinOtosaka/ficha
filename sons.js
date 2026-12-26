@@ -1,4 +1,25 @@
-// Sons gerados no navegador (sem arquivos de áudio)
+// ===== SEUS SONS =====
+// Coloque o arquivo na pasta "sons" e escreva o nome entre as aspas.
+// Exemplo: cortante: "espada.mp3",
+// Vazio ("") usa o som gerado pelo código.
+const ARQUIVOS = {
+  cortante: "",
+  perfurante: "",
+  concussao: "",
+  fogo: "",
+  frio: "",
+  eletrico: "",
+  trovejante: "",
+  acido: "",
+  veneno: "",
+  necrotico: "",
+  radiante: "",
+  psiquico: "",
+  energetico: "",
+  cura: "",
+};
+// =====================
+
 // camada: [onda, freq. inicial, freq. final, duração, volume, atraso]
 const N = "noise";
 export const SONS = {
@@ -26,9 +47,21 @@ let ctx;
 export async function tocar(tipo, crit) {
   const v = volume();
   if (!SONS[tipo] || !v) return;
+  let camadas = SONS[tipo][1];
+  if (ARQUIVOS[tipo]) {
+    try {
+      const audio = new Audio(new URL(`sons/${ARQUIVOS[tipo]}`, import.meta.url));
+      audio.volume = v;
+      await audio.play();
+      camadas = []; // o arquivo tocou: não gera o som do código
+    } catch (erro) {
+      console.error(`Não foi possível tocar ${ARQUIVOS[tipo]}`, erro);
+    }
+  }
+  if (crit) camadas = [...camadas, ["sine", 110, 30, .6, 1], [N, 3000, 200, .4, .8]];
+  if (!camadas.length) return;
   ctx ??= new AudioContext();
   await ctx.resume();
-  const camadas = crit ? [...SONS[tipo][1], ["sine", 110, 30, .6, 1], [N, 3000, 200, .4, .8]] : SONS[tipo][1];
   for (const [onda, f0, f1, dur, ganho, atraso = 0] of camadas) {
     const t = ctx.currentTime + 0.02 + atraso;
     const amp = ctx.createGain();
