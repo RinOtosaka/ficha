@@ -59,6 +59,7 @@
   #slotMax { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; margin:6px 0; }
   #slotMax input { width:44px; }
   #addResource { width:100%; border-style:dashed; background:none; color:var(--dim); }
+  #dcBonus, #atkBonus { width:48px; }
   #hdEdit { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; align-items:center; margin:6px 0; }
   #hdEdit input { width:100%; }
   footer { border-top:1px solid var(--line); padding:5px 10px; }
@@ -101,6 +102,11 @@
 </section>
 <section data-pane="res">
   <div class="row" style="margin-top:10px"><button id="shortRest">Descanso curto</button><button id="longRest">Descanso longo</button></div>
+  <h3>Conjuração</h3>
+  <div class="row"><select id="castAbility" aria-label="Atributo de conjuração"><option value="">Atributo de conjuração</option><option value="int">Inteligência</option><option value="sab">Sabedoria</option><option value="car">Carisma</option></select></div>
+  <div class="row"><span>CD das magias <b id="spellDc"></b></span><label>Extra <input id="dcBonus" type="number"></label></div>
+  <div class="row"><span>Ataque mágico <b id="spellAtk"></b></span><label>Extra <input id="atkBonus" type="number"></label></div>
+  <div class="row"><input id="castNote" placeholder="Origem dos extras (ex.: varinha +1)" style="width:100%"></div>
   <h3>Dados de vida · descanso curto</h3>
   <div id="hdRows"></div>
   <details class="box"><summary>Editar dados de vida (multiclasse)</summary><div id="hdEdit"></div><small id="hdSum"></small></details>
@@ -136,7 +142,7 @@ const $ = (id) => document.getElementById(id);
 const sign = (n) => (n >= 0 ? `+${n}` : `${n}`);
 const die = (sides) => 1 + Math.floor(Math.random() * sides);
 const KEY = "com.exemplo.ficha/sheet";
-const blank = () => ({ name: "", level: 1, hp: 10, hpmax: 10, ac: 10, scores: {}, saves: {}, skills: {}, actions: [], resources: [], slots: {}, hd: {}, death: { success: 0, fail: 0 }, hidden: false, owner: "" });
+const blank = () => ({ name: "", level: 1, hp: 10, hpmax: 10, ac: 10, scores: {}, saves: {}, skills: {}, actions: [], resources: [], slots: {}, hd: {}, casting: { ability: "", dc: 0, atk: 0, note: "" }, death: { success: 0, fail: 0 }, hidden: false, owner: "" });
 const HP_KEY = "com.owl-trackers/trackers";
 // Número do Owl Trackers chamado CA (ou AC)
 const isAc = (t) => ["ca", "ac"].includes(t.name?.trim().toLowerCase());
@@ -170,6 +176,9 @@ function push(entry, t) {
 const WIZARD = ["2","3","42","43","432","433","4331","4332","43331","43332","433321","433321","4333211","4333211","43332111","43332111","433321111","433331111","433332111","433332211"];
 let owl = []; // trackers do token mostrado
 let slotsOpen = false;
+// magias conjuradas e ainda não resolvidas (sobrevive ao redesenho da ficha)
+const casts = new Map();
+let tokenId = "";
 const openActions = new Set();
 const clone = (v) => JSON.parse(JSON.stringify(v));
 let sheet, save, isGM, me, lastId = null, signature = "";
@@ -179,6 +188,10 @@ let mode = "", tab = "combat", secret = false; // sobrevivem ao redesenho da fic
 const SAVES_KEY = "ficha-saves"; // fichas salvas neste navegador
 
 const mod = (a) => Math.floor(((sheet.scores[a] ?? 10) - 10) / 2);
+// PHB 2014: ataque = proficiência + mod.; CD = 8 + o mesmo. "Extra" soma itens e outros livros.
+const spellBase = () => (sheet.casting.ability ? prof() + mod(sheet.casting.ability) : null);
+const spellAttack = () => (spellBase() === null ? null : spellBase() + sheet.casting.atk);
+const spellDc = () => (spellBase() === null ? null : 8 + spellBase() + sheet.casting.dc);
 const DICE = [6, 8, 10, 12];
 const level = () => Math.min(20, Math.max(1, Math.trunc(sheet.level) || 1));
 // Dados por tipo: { n: total, used: gastos }. Sem configuração, um só tipo que acompanha o nível.
@@ -261,6 +274,8 @@ function clampHp(data) {
 function update() {
   labels.forEach(([node, text]) => (node.textContent = text()));
   renderHd();
+  $("spellDc").textContent = spellDc() ?? "–";
+  $("spellAtk").textContent = spellAttack() === null ? "–" : sign(spellAttack());
   $("prof").textContent = sign(prof());
   $("perc").textContent = 10 + skillBonus(["Percepção", "sab"]);
   const ratio = sheet.hpmax ? sheet.hp / sheet.hpmax : 0;
@@ -356,28 +371,45 @@ function rollDice(expression, crit = false, mode = "") {
 
 function announceDice(label, expression, crit, type) {
   const r = rollDice(expression, crit, mode);
-  if (!r) return warn("Use o formato 2d6+3.");
+  if (!r) { warn("Use o formato 2d6+3."); return false; }
   const tag = mode === "adv" ? " (vantagem)" : mode === "dis" ? " (desvantagem)" : "";
   if (SONS[type]) OBR.broadcast.sendMessage("com.exemplo.ficha/som", { type, crit: !!crit }, { destination: isGM && secret ? "LOCAL" : "ALL" }).catch(console.error);
   send(`${label}${crit ? " (crítico)" : ""}${tag}: ${formatRoll(r.rolls, r.bonus, r.total, r.minus)}`);
+  return true;
 }
 
 function renderActions() {
   $("actions").replaceChildren(...sheet.actions.map((action) => {
+    const key = `${tokenId}:${action.id}`;
+    const state = casts.get(key); // o que ainda pode ser rolado desta conjuração
+    const hits = () => Math.min(20, Math.max(1, Math.trunc(Number(action.hits)) || 1));
     const attack = () => {
-      if (action.bonus.trim() === "") return warn("Preencha o bônus de ataque.");
-      const bonus = Number(action.bonus);
-      if (Number.isNaN(bonus)) return warn("O bônus de ataque deve ser um número, como 5.");
+      const text = action.bonus.trim();
+      // magia sem bônus escrito (ou com "magia") usa o ataque mágico da ficha
+      const bonus = norm(text) === "magia" || (!text && action.slot) ? spellAttack() : text ? Number(text) : NaN;
+      if (bonus === null) return warn("Escolha o atributo de conjuração na aba Recursos.");
+      if (Number.isNaN(bonus)) return warn("Preencha o bônus de ataque com um número, como 5, ou com a palavra magia.");
+      if (action.slot) { casts.set(key, { ...state, atk: state.atk - 1 }); renderActions(); }
       d20(`${action.name || "Ataque"} (ataque)`, bonus);
+    };
+    const damage = (crit) => {
+      if (!announceDice(action.name, action.dice, crit, action.type)) return;
+      if (!action.slot) return;
+      // cada rolagem de dano gasta um dos ataques; no último, encerra a conjuração
+      if (state.dmg > 1) casts.set(key, { ...state, dmg: state.dmg - 1 });
+      else casts.delete(key);
+      renderActions();
     };
     const title = el("b", { textContent: action.name || "Sem nome" });
     const buttons = el("div", { className: "act" });
+    const hit = !action.slot || Boolean(state), atk = !action.slot || state?.atk > 0;
+    const tip = action.slot ? "Conjure a magia primeiro" : "";
     buttons.append(title,
-      el("button", { textContent: "Atacar", onclick: attack }),
-      el("button", { textContent: "Dano/Cura", onclick: () => announceDice(action.name, action.dice, false, action.type) }),
-      el("button", { textContent: "Crítico", onclick: () => announceDice(action.name, action.dice, true, action.type) }),
+      el("button", { textContent: state && hits() > 1 ? `Atacar (${state.atk})` : "Atacar", onclick: attack, disabled: !atk, title: atk ? "" : tip }),
+      el("button", { textContent: state && hits() > 1 ? `Dano/Cura (${state.dmg})` : "Dano/Cura", onclick: () => damage(false), disabled: !hit, title: hit ? "" : tip }),
+      el("button", { textContent: "Crítico", onclick: () => damage(true), disabled: !hit, title: hit ? "" : tip }),
       el("button", action.slot
-        ? { textContent: `Conjurar (${action.slot}º)`, onclick: () => cast(action.name, action.slot, action.note) }
+        ? { textContent: `Conjurar (${action.slot}º)`, onclick: () => { if (cast(action.name, action.slot, action.note)) { casts.set(key, { atk: hits(), dmg: hits() }); renderActions(); } } }
         : { textContent: "Anunciar", onclick: () => send(`usa ${action.name}${action.note ? `: ${action.note}` : ""}`) }));
     const box = el("details", { open: openActions.has(action.id) });
     box.ontoggle = () => (box.open ? openActions.add(action.id) : openActions.delete(action.id));
@@ -397,6 +429,12 @@ function renderActions() {
     select.value = action.type ?? "";
     select.onchange = () => { action.type = select.value; save(); };
     box.append(select, slotSelect(action, renderActions));
+    if (action.slot) {
+      const count = el("input", { type: "number", min: 1, max: 20, value: hits() });
+      count.oninput = () => { action.hits = Number(count.value); save(); };
+      count.onchange = () => { casts.delete(key); renderActions(); };
+      box.append(el("small", { textContent: "Número de ataques por conjuração" }), count);
+    }
     box.append(el("button", { textContent: "Apagar", onclick: () => {
       sheet.actions = sheet.actions.filter((a) => a !== action);
       renderActions(); save();
@@ -449,7 +487,9 @@ function spendSlot(n) {
 }
 
 const cast = (name, n, note) => {
-  if (spendSlot(n)) send(`conjura ${name || "magia"} (espaço de ${n}º nível, restam ${sheet.slots[n].current}/${sheet.slots[n].max})${note ? `: ${note}` : ""}`);
+  if (!spendSlot(n)) return false;
+  send(`conjura ${name || "magia"} (espaço de ${n}º nível, restam ${sheet.slots[n].current}/${sheet.slots[n].max})${note ? `: ${note}` : ""}`);
+  return true;
 };
 
 function renderSlots() {
@@ -560,6 +600,11 @@ function rest(long) {
 }
 
 function buildResources() {
+  const set = (field, value) => { sheet.casting = { ...sheet.casting, [field]: value }; update(); save(); };
+  for (const [id, field] of [["castAbility", "ability"], ["dcBonus", "dc"], ["atkBonus", "atk"], ["castNote", "note"]]) {
+    $(id).value = sheet.casting[field];
+    $(id).oninput = () => set(field, field === "dc" || field === "atk" ? Math.trunc(Number($(id).value)) || 0 : $(id).value);
+  }
   for (const text of ["Dado", "Total", "Gastos"]) $("hdEdit").append(el("small", { textContent: text }));
   for (const d of DICE) {
     $("hdEdit").append(el("span", { textContent: `d${d}` }));
@@ -588,6 +633,7 @@ function buildResources() {
   $("slotBox").open = slotsOpen;
   $("slotBox").ontoggle = () => (slotsOpen = $("slotBox").open);
   $("wizard").onclick = () => {
+    if (!sheet.casting.ability) { $("castAbility").value = "int"; set("ability", "int"); }
     // só define d6 se os dados ainda não foram configurados (não apaga multiclasse)
     if (!sheet.hd.n) sheet.hd = { die: 6, used: sheet.hd.used ?? 0 };
     renderHd();
@@ -628,7 +674,7 @@ function normalize(raw) {
     skills: isObject(raw.skills) ? raw.skills : {},
     actions: raw.actions.filter(isObject).map((a, i) => ({
       id: text(a.id) || `${Date.now()}-${i}`,
-      name: text(a.name), bonus: text(a.bonus), dice: text(a.dice), note: text(a.note), type: text(a.type), slot: Math.min(9, Math.max(0, Math.trunc(number(a.slot, 0)))),
+      name: text(a.name), bonus: text(a.bonus), dice: text(a.dice), note: text(a.note), type: text(a.type), hits: Math.min(20, Math.max(1, Math.trunc(number(a.hits, 1)))), slot: Math.min(9, Math.max(0, Math.trunc(number(a.slot, 0)))),
     })),
   };
   data.resources = (Array.isArray(raw.resources) ? raw.resources : []).filter(isObject).map((r, i) => ({
@@ -645,6 +691,8 @@ function normalize(raw) {
   const counts = (o) => Object.fromEntries([6, 8, 10, 12].map((d) => [d, count(o?.[d])]));
   data.hd = isObject(raw.hd?.n) ? { n: counts(raw.hd.n), used: counts(raw.hd.used) }
     : [6, 8, 10, 12].includes(Number(raw.hd?.die)) ? { die: Number(raw.hd.die), used: count(raw.hd.used) } : {};
+  const c = raw.casting ?? {};
+  data.casting = { ability: ["int", "sab", "car"].includes(c.ability) ? c.ability : "", dc: number(c.dc, 0), atk: number(c.atk, 0), note: text(c.note) };
   const marks = (v) => Math.min(3, Math.max(0, Math.trunc(number(v, 0))));
   data.death = { success: marks(raw.death?.success), fail: marks(raw.death?.fail) };
   for (const key of ["level", "hp", "hpmax", "ac"]) data[key] = number(raw[key], base[key]);
@@ -924,6 +972,7 @@ async function render() {
   if (ac) sheet.ac = Number(ac.value) || 0;
   clampHp(sheet);
   owl = item.metadata[HP_KEY] ?? [];
+  tokenId = item.id;
   for (const r of sheet.resources) pull(r, linked(owl, r.name));
   for (let n = 1; n <= 9; n++) {
     const t = linked(owl, slotName(n));
