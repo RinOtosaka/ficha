@@ -3,7 +3,7 @@
 // Exemplo: cortante: "espada.mp3",
 // Vazio ("") usa o som gerado pelo código.
 const ARQUIVOS = {
-  cortante: "",
+  cortante: "cortante.mp3",
   perfurante: "",
   concussao: "",
   fogo: "",
