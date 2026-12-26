@@ -47,21 +47,26 @@ let ctx;
 export async function tocar(tipo, crit) {
   const v = volume();
   if (!SONS[tipo] || !v) return;
+  ctx ??= new AudioContext();
+  await ctx.resume();
   let camadas = SONS[tipo][1];
   if (ARQUIVOS[tipo]) {
     try {
-      const audio = new Audio(new URL(`sons/${ARQUIVOS[tipo]}`, import.meta.url));
-      audio.volume = v;
-      await audio.play();
+      const endereco = new URL(`sons/${ARQUIVOS[tipo]}`, import.meta.url);
+      const resposta = await fetch(endereco, { cache: "no-cache" });
+      if (!resposta.ok) throw new Error(`erro ${resposta.status} em ${endereco}`);
+      const fonte = ctx.createBufferSource();
+      fonte.buffer = await ctx.decodeAudioData(await resposta.arrayBuffer());
+      const amp = ctx.createGain();
+      amp.gain.value = v;
+      fonte.connect(amp).connect(ctx.destination);
+      fonte.start();
       camadas = []; // o arquivo tocou: não gera o som do código
     } catch (erro) {
       console.error(`Não foi possível tocar ${ARQUIVOS[tipo]}`, erro);
     }
   }
   if (crit) camadas = [...camadas, ["sine", 110, 30, .6, 1], [N, 3000, 200, .4, .8]];
-  if (!camadas.length) return;
-  ctx ??= new AudioContext();
-  await ctx.resume();
   for (const [onda, f0, f1, dur, ganho, atraso = 0] of camadas) {
     const t = ctx.currentTime + 0.02 + atraso;
     const amp = ctx.createGain();
