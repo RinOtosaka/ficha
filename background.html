@@ -15,7 +15,46 @@ function notify(key, message) {
   }).catch(console.error);
 }
 
-OBR.onReady(() => {
+// HP temporário: o dano na barra HP sai primeiro dos temporários.
+// Só o navegador do mestre faz a conta, para não descontar duas vezes.
+const SHEET = "com.exemplo.ficha/sheet", OWL = "com.owl-trackers/trackers";
+const nome = (t) => String(t.name ?? "").trim().toLowerCase();
+const barraHp = (list) => list?.find((t) => t.variant === "value-max" && nome(t) === "hp");
+const ultimoHp = new Map();
+let fila = Promise.resolve();
+
+async function conferir() {
+  if (!(await OBR.scene.isReady())) return ultimoHp.clear();
+  const absorver = new Map();
+  for (const item of await OBR.scene.items.getItems((i) => i.metadata[SHEET])) {
+    const barra = barraHp(item.metadata[OWL]);
+    if (!barra) { ultimoHp.delete(item.id); continue; }
+    const agora = { hp: Number(barra.value) || 0, max: Number(barra.max) || 0, temp: Number(item.metadata[SHEET].hptemp) || 0 };
+    const antes = ultimoHp.get(item.id);
+    ultimoHp.set(item.id, agora);
+    // só é dano se o HP caiu sem o máximo nem os temporários terem sido editados
+    if (!antes || agora.hp >= antes.hp || agora.max !== antes.max || agora.temp !== antes.temp || agora.temp <= 0) continue;
+    const usado = Math.min(agora.temp, antes.hp - agora.hp);
+    absorver.set(item.id, { hp: agora.hp, max: agora.max - usado, temp: agora.temp - usado });
+  }
+  if (!absorver.size) return;
+  await OBR.scene.items.updateItems([...absorver.keys()], (items) => {
+    for (const item of items) {
+      const novo = absorver.get(item.id);
+      barraHp(item.metadata[OWL]).max = novo.max;
+      item.metadata[SHEET] = { ...item.metadata[SHEET], hp: Math.max(0, novo.hp - novo.temp), hptemp: novo.temp };
+    }
+  });
+  for (const [id, novo] of absorver) ultimoHp.set(id, novo.hp);
+}
+const agendar = () => (fila = fila.then(conferir).catch(console.error));
+
+OBR.onReady(async () => {
+  if ((await OBR.player.getRole()) === "GM") {
+    OBR.scene.items.onChange(agendar);
+    OBR.scene.onReadyChange((pronto) => { if (!pronto) ultimoHp.clear(); agendar(); });
+    agendar();
+  }
   OBR.broadcast.onMessage("com.exemplo.ficha/som", (e) => sons.then((m) => m.tocar(e.data?.type)).catch((erro) => notify("som", `Som: ${erro.message}`)));
   OBR.broadcast.onMessage("com.exemplo.ficha/warn", (e) => notify("aviso", String(e.data)));
   OBR.broadcast.onMessage("com.exemplo.ficha/roll", (e) => {

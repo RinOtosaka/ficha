@@ -258,8 +258,8 @@ async function write(id, data, changed = {}) {
     await OBR.scene.items.updateItems([id], (items) => {
       for (const item of items) {
         item.metadata[KEY] = clone(data);
-        const bar = changed.hp && hpBar(item.metadata[HP_KEY]);
-        if (bar) { bar.value = data.hp; bar.max = data.hpmax; }
+        const bar = (changed.hp || changed.hptemp || changed.all) && hpBar(item.metadata[HP_KEY]);
+        if (bar) { const t = data.hptemp || 0; bar.value = data.hp + t; bar.max = data.hpmax + t; }
         const ac = changed.ac && acTracker(item.metadata[HP_KEY]);
         if (ac) ac.value = data.ac;
         const trackers = item.metadata[HP_KEY];
@@ -588,6 +588,7 @@ function rest(long) {
     sheet.hp = sheet.hpmax;
     sheet.hptemp = 0; // HP temporário acaba no descanso longo
     $("hptemp").value = 0;
+    save("hptemp");
     sheet.death = { success: 0, fail: 0 };
     // recupera metade do total de dados (mínimo 1), começando pelos maiores
     const hd = hdData();
@@ -701,7 +702,7 @@ function buildLore() {
   $("inspiration").checked = sheet.inspiration;
   $("inspiration").onchange = () => { sheet.inspiration = $("inspiration").checked; save(); };
   $("hptemp").value = sheet.hptemp;
-  $("hptemp").oninput = () => { sheet.hptemp = Math.max(0, Math.trunc(Number($("hptemp").value)) || 0); save(); };
+  $("hptemp").oninput = () => { sheet.hptemp = Math.max(0, Math.trunc(Number($("hptemp").value)) || 0); save("hptemp"); };
 }
 
 // Converte um save ou arquivo em uma ficha válida (sem dono nem "oculta", que são do token)
@@ -891,6 +892,7 @@ function build(players) {
     $(id).value = sheet[id];
     $(id).onchange = () => {
       const valid = $(id).value !== "";
+      $(id).blur(); // permite redesenhar quando os temporários absorverem o dano
       if (valid) sheet[id] = Number($(id).value);
       clampHp(sheet);
       $("hp").value = sheet.hp;
@@ -1016,7 +1018,7 @@ async function render() {
   if (data.hidden && !isGM && !mine) return ($("msg").textContent = "Esta ficha está oculta.");
 
   sheet = { ...blank(), ...clone(data) };
-  if (bar) Object.assign(sheet, { hp: bar.value, hpmax: bar.max });
+  if (bar) Object.assign(sheet, { hp: bar.value - sheet.hptemp, hpmax: bar.max - sheet.hptemp });
   if (ac) sheet.ac = Number(ac.value) || 0;
   clampHp(sheet);
   owl = item.metadata[HP_KEY] ?? [];
