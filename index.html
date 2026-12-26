@@ -51,6 +51,14 @@
   .backup { display:flex; flex-wrap:wrap; gap:4px; align-items:center; margin-top:6px; }
   .backup select { flex:1; min-width:0; }
   .backup textarea { width:100%; font:11px monospace; }
+  .res { display:flex; flex-wrap:wrap; gap:5px; align-items:center; }
+  .res b { flex:1; min-width:0; } .owl { font-size:10px; color:var(--acc); }
+  .slot { display:flex; flex-wrap:wrap; gap:5px; align-items:center; margin-bottom:6px; }
+  .slot > span:first-child { width:26px; color:var(--dim); }
+  .slot input { width:16px; height:16px; }
+  #slotMax { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; margin:6px 0; }
+  #slotMax input { width:44px; }
+  #addResource { width:100%; border-style:dashed; background:none; color:var(--dim); }
   footer { border-top:1px solid var(--line); padding:5px 10px; }
   footer summary { font-weight:700; text-transform:uppercase; }
   #log { max-height:84px; overflow-y:auto; font-size:12px; color:var(--dim); }
@@ -77,7 +85,7 @@
 </div>
 <label class="row gm"><input id="secret" type="checkbox"> Rolagem secreta</label>
 <label class="row">Volume dos efeitos <input id="vol" type="range" min="0" max="100"></label>
-<nav><button data-tab="combat">Combate</button><button data-tab="tests">Testes</button><button data-tab="info">Ficha</button></nav>
+<nav><button data-tab="combat">Combate</button><button data-tab="res">Recursos</button><button data-tab="tests">Testes</button><button data-tab="info">Ficha</button></nav>
 <section data-pane="combat">
   <h3>Ataques e magias</h3>
   <div id="actions"></div>
@@ -88,6 +96,15 @@
   <div class="death"><span>Sucessos</span><span id="death-success"></span></div>
   <div class="death"><span>Falhas</span><span id="death-fail"></span></div>
   <button id="rollDeath">Rolar resistência contra a morte</button>
+</section>
+<section data-pane="res">
+  <div class="row" style="margin-top:10px"><button id="shortRest">Descanso curto</button><button id="longRest">Descanso longo</button></div>
+  <h3>Espaços de magia · marcados = disponíveis</h3>
+  <div id="slots"></div>
+  <details class="box" id="slotBox"><summary>Editar espaços</summary><div id="slotMax"></div><button id="wizard">Preencher como mago (pelo nível)</button></details>
+  <h3>Habilidades</h3>
+  <div id="resources"></div>
+  <button id="addResource">+ Adicionar habilidade</button>
 </section>
 <section data-pane="tests">
   <h3>Atributos · ☑ salvaguarda proficiente</h3>
@@ -114,7 +131,7 @@ const $ = (id) => document.getElementById(id);
 const sign = (n) => (n >= 0 ? `+${n}` : `${n}`);
 const die = (sides) => 1 + Math.floor(Math.random() * sides);
 const KEY = "com.exemplo.ficha/sheet";
-const blank = () => ({ name: "", level: 1, hp: 10, hpmax: 10, ac: 10, scores: {}, saves: {}, skills: {}, actions: [], death: { success: 0, fail: 0 }, hidden: false, owner: "" });
+const blank = () => ({ name: "", level: 1, hp: 10, hpmax: 10, ac: 10, scores: {}, saves: {}, skills: {}, actions: [], resources: [], slots: {}, death: { success: 0, fail: 0 }, hidden: false, owner: "" });
 const HP_KEY = "com.owl-trackers/trackers";
 // Número do Owl Trackers chamado CA (ou AC)
 const isAc = (t) => ["ca", "ac"].includes(t.name?.trim().toLowerCase());
@@ -124,6 +141,30 @@ function hpBar(list) {
   if (!Array.isArray(list)) return null;
   return list.find((t) => t.variant === "value-max" && t.name?.trim().toLowerCase() === "hp") ?? null;
 }
+// Ligação por nome: ignora maiúsculas e acentos. Vale para Number ou Bar do Owl Trackers
+const norm = (v) => String(v ?? "").normalize("NFD").replace(/\p{M}/gu, "").trim().toLowerCase();
+function linked(list, name) {
+  const key = norm(name);
+  if (!Array.isArray(list) || !key || ["hp", "ca", "ac"].includes(key)) return null;
+  return list.find((t) => ["value", "value-max"].includes(t.variant) && norm(t.name) === key) ?? null;
+}
+const slotName = (level) => `Magia ${level}`;
+// o que vem do Owl vale sobre o que está salvo na ficha
+function pull(entry, t) {
+  if (!t) return;
+  if (t.variant === "value-max") entry.max = Math.max(0, Number(t.max) || 0);
+  entry.current = Math.max(0, Number(t.value) || 0);
+  if (entry.max) entry.current = Math.min(entry.current, entry.max);
+}
+function push(entry, t) {
+  if (!t) return;
+  t.value = entry.current;
+  if (t.variant === "value-max") t.max = entry.max;
+}
+// Conjurador completo (PHB 2014): espaços de 1º a 9º por nível
+const WIZARD = ["2","3","42","43","432","433","4331","4332","43331","43332","433321","433321","4333211","4333211","43332111","43332111","433321111","433331111","433332111","433332211"];
+let owl = []; // trackers do token mostrado
+let slotsOpen = false;
 const openActions = new Set();
 const clone = (v) => JSON.parse(JSON.stringify(v));
 let sheet, save, isGM, me, lastId = null, signature = "";
@@ -162,6 +203,9 @@ async function write(id, data, changed = {}) {
         if (bar) { bar.value = data.hp; bar.max = data.hpmax; }
         const ac = changed.ac && acTracker(item.metadata[HP_KEY]);
         if (ac) ac.value = data.ac;
+        const trackers = item.metadata[HP_KEY];
+        for (const r of data.resources ?? []) if (changed.all || changed[`r:${r.id}`]) push(r, linked(trackers, r.name));
+        for (const [n, slot] of Object.entries(data.slots ?? {})) if (changed.all || changed[`s:${n}`]) push(slot, linked(trackers, slotName(n)));
       }
     });
   } catch (error) {
@@ -323,6 +367,129 @@ function renderActions() {
   }));
 }
 
+function renderSlots() {
+  const rows = [];
+  for (let n = 1; n <= 9; n++) {
+    const slot = sheet.slots[n];
+    if (!slot?.max) continue;
+    const row = el("div", { className: "slot" });
+    row.append(el("span", { textContent: `${n}º` }));
+    for (let i = 0; i < Math.min(slot.max, 20); i++) {
+      const box = el("input", { type: "checkbox", checked: i < slot.current, title: `${n}º nível` });
+      box.onchange = () => { slot.current = box.checked ? i + 1 : i; renderSlots(); save(`s:${n}`); };
+      row.append(box);
+    }
+    row.append(el("span", { textContent: `${slot.current}/${slot.max}` }));
+    if (linked(owl, slotName(n))) row.append(el("span", { className: "owl", textContent: "OWL" }));
+    rows.push(row);
+  }
+  $("slots").replaceChildren(...(rows.length ? rows : [el("small", { textContent: "Nenhum espaço configurado." })]));
+}
+
+function setSlot(n, max) {
+  const old = sheet.slots[n] ?? { max: 0, current: 0 };
+  const value = Math.min(20, Math.max(0, Math.trunc(max) || 0));
+  // mantém a quantidade já gasta
+  sheet.slots[n] = { max: value, current: Math.max(0, value - (old.max - old.current)) };
+  save(`s:${n}`);
+}
+
+function renderResources() {
+  $("resources").replaceChildren(...sheet.resources.map((r) => {
+    const link = linked(owl, r.name);
+    const count = el("span");
+    const title = el("b", { textContent: r.name || "Sem nome" });
+    const show = () => (count.textContent = `${r.current}/${r.max}`);
+    const set = (value) => {
+      r.current = Math.max(0, r.max ? Math.min(value, r.max) : value);
+      show(); save(`r:${r.id}`);
+    };
+    const head = el("div", { className: "res" });
+    head.append(title, el("span", { className: "owl", textContent: link ? "OWL" : "" }), count,
+      el("button", { textContent: "Usar", onclick: () => {
+        if (r.current < 1) return warn("Sem usos restantes.");
+        set(r.current - 1);
+        send(`usa ${r.name || "habilidade"} (restam ${r.current}/${r.max})${r.note ? `: ${r.note}` : ""}`);
+      } }),
+      el("button", { textContent: "−", title: "Gastar sem anunciar", onclick: () => set(r.current - 1) }),
+      el("button", { textContent: "+", title: "Recuperar", onclick: () => set(r.current + 1) }));
+    show();
+    const box = el("details", { open: openActions.has(r.id) });
+    box.ontoggle = () => (box.open ? openActions.add(r.id) : openActions.delete(r.id));
+    const name = el("input", { value: r.name, placeholder: "Nome (igual ao do Owl para ligar)" });
+    name.oninput = () => { r.name = name.value; title.textContent = r.name || "Sem nome"; save(); };
+    name.onchange = () => setTimeout(refresh, 600); // puxa o valor do tracker recém-ligado
+    const max = el("input", { type: "number", min: 0, value: r.max, placeholder: "Usos máximos", ariaLabel: "Usos máximos" });
+    max.oninput = () => {
+      const value = Math.max(0, Math.trunc(Number(max.value)) || 0);
+      r.current = Math.max(0, value - (r.max - r.current));
+      r.max = value;
+      show(); save(`r:${r.id}`);
+    };
+    const rest = el("select", { ariaLabel: "Quando recupera" });
+    rest.append(new Option("Recupera no descanso curto ou longo", "short"), new Option("Recupera só no descanso longo", "long"), new Option("Não recupera com descanso", "none"));
+    rest.value = r.rest;
+    rest.onchange = () => { r.rest = rest.value; save(); };
+    const note = el("input", { value: r.note, placeholder: "Notas" });
+    note.oninput = () => { r.note = note.value; save(); };
+    box.append(el("summary", { textContent: "Editar" }), name, el("small", { textContent: "Usos máximos" }), max, rest, note,
+      el("button", { textContent: "Apagar", onclick: () => {
+        sheet.resources = sheet.resources.filter((x) => x !== r);
+        renderResources(); save();
+      } }));
+    const card = el("div", { className: "card" });
+    card.append(head, box);
+    return card;
+  }));
+}
+
+function rest(long) {
+  for (const r of sheet.resources) {
+    if (r.max && (r.rest === "short" || (long && r.rest === "long"))) { r.current = r.max; save(`r:${r.id}`); }
+  }
+  if (long) for (const [n, slot] of Object.entries(sheet.slots)) { slot.current = slot.max; save(`s:${n}`); }
+  renderResources(); renderSlots();
+  send(long ? "faz um descanso longo" : "faz um descanso curto");
+}
+
+function buildResources() {
+  renderSlots();
+  renderResources();
+  const inputs = [];
+  for (let n = 1; n <= 9; n++) {
+    const input = el("input", { type: "number", min: 0, max: 20, value: sheet.slots[n]?.max ?? 0 });
+    input.oninput = () => { setSlot(n, Number(input.value)); renderSlots(); };
+    inputs.push(input);
+    const label = el("label", { textContent: `${n}º ` });
+    label.append(input);
+    $("slotMax").append(label);
+  }
+  $("slotBox").open = slotsOpen;
+  $("slotBox").ontoggle = () => (slotsOpen = $("slotBox").open);
+  $("wizard").onclick = () => {
+    const table = WIZARD[Math.min(20, Math.max(1, Math.trunc(sheet.level) || 1)) - 1];
+    inputs.forEach((input, i) => { input.value = Number(table[i] ?? 0); setSlot(i + 1, Number(input.value)); });
+    renderSlots();
+  };
+  $("addResource").onclick = () => {
+    const id = `r${Date.now()}`;
+    sheet.resources.push({ id, name: "", max: 1, current: 1, rest: "long", note: "" });
+    openActions.add(id);
+    renderResources(); save();
+  };
+  // dois cliques, para não descansar sem querer
+  for (const [id, long] of [["shortRest", false], ["longRest", true]]) {
+    const node = $(id), label = node.textContent;
+    let armed;
+    const reset = () => { armed = clearTimeout(armed); node.textContent = label; };
+    node.onclick = () => {
+      if (armed) { reset(); return rest(long); }
+      node.textContent = "Confirmar?";
+      armed = setTimeout(reset, 3000);
+    };
+  }
+}
+
 // Converte um save ou arquivo em uma ficha válida (sem dono nem "oculta", que são do token)
 function normalize(raw) {
   const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -340,6 +507,16 @@ function normalize(raw) {
       name: text(a.name), bonus: text(a.bonus), dice: text(a.dice), note: text(a.note), type: text(a.type),
     })),
   };
+  data.resources = (Array.isArray(raw.resources) ? raw.resources : []).filter(isObject).map((r, i) => ({
+    id: text(r.id) || `r${Date.now()}-${i}`, name: text(r.name), note: text(r.note),
+    max: Math.max(0, number(r.max, 0)), current: Math.max(0, number(r.current, 0)),
+    rest: ["short", "long", "none"].includes(r.rest) ? r.rest : "long",
+  }));
+  data.slots = {};
+  for (let n = 1; n <= 9; n++) {
+    const slot = raw.slots?.[n];
+    if (isObject(slot)) data.slots[n] = { max: Math.max(0, number(slot.max, 0)), current: Math.max(0, number(slot.current, 0)) };
+  }
   const marks = (v) => Math.min(3, Math.max(0, Math.trunc(number(v, 0))));
   data.death = { success: marks(raw.death?.success), fail: marks(raw.death?.fail) };
   for (const key of ["level", "hp", "hpmax", "ac"]) data[key] = number(raw[key], base[key]);
@@ -506,6 +683,7 @@ function build(players) {
     renderActions(); save();
   };
   renderActions();
+  buildResources();
   // Marcar a caixa N preenche até N; desmarcar apaga dela em diante
   for (const kind of ["success", "fail"]) {
     const boxes = [0, 1, 2].map((i) => el("input", {
@@ -588,7 +766,7 @@ async function render() {
   const data = item?.metadata[KEY];
   const bar = hpBar(item?.metadata[HP_KEY]);
   const ac = acTracker(item?.metadata[HP_KEY]);
-  const next = JSON.stringify([item?.id, item?.type, data, bar?.value, bar?.max, ac?.value, players.map((p) => [p.id, p.name])]);
+  const next = JSON.stringify([item?.id, item?.type, data, item?.metadata[HP_KEY], players.map((p) => [p.id, p.name])]);
   if (next === signature) return;
   // não redesenha enquanto a pessoa digita na ficha do mesmo token
   const typing = document.activeElement?.matches("#sheet input:not([type=checkbox]), #sheet textarea, #msg textarea");
@@ -607,7 +785,7 @@ async function render() {
     };
     $("msg").append(
       el("button", { textContent: "Criar ficha neste token", onclick: () => create() }),
-      backupPanel(null, (loaded) => create(loaded, { hp: true, ac: true })));
+      backupPanel(null, (loaded) => create(loaded, { hp: true, ac: true, all: true })));
     return;
   }
   const mine = data.owner === me;
@@ -617,6 +795,13 @@ async function render() {
   if (bar) Object.assign(sheet, { hp: bar.value, hpmax: bar.max });
   if (ac) sheet.ac = Number(ac.value) || 0;
   clampHp(sheet);
+  owl = item.metadata[HP_KEY] ?? [];
+  for (const r of sheet.resources) pull(r, linked(owl, r.name));
+  for (let n = 1; n <= 9; n++) {
+    const t = linked(owl, slotName(n));
+    // uma Bar no Owl já cria o espaço na ficha
+    if (t && (sheet.slots[n] || t.variant === "value-max")) pull((sheet.slots[n] ??= { max: 0, current: 0 }), t);
+  }
   save = saver(item.id, sheet);
   $("sheet").append($("tpl").content.cloneNode(true));
   build(isGM ? [self, ...players] : []);
@@ -627,7 +812,7 @@ async function render() {
     saveCurrent.cancel(); // uma edição pendente não pode sobrescrever a ficha carregada
     document.activeElement?.blur();
     signature = ""; // força redesenhar a ficha
-    write(item.id, { ...current, ...loaded }, { hp: true, ac: true }); // mantém dono e "oculta" do token
+    write(item.id, { ...current, ...loaded }, { hp: true, ac: true, all: true }); // mantém dono e "oculta" do token
   }));
   if (!isGM) document.querySelectorAll("#sheet .gm").forEach((n) => n.remove());
   if (!isGM && !mine) {

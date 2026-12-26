@@ -1,6 +1,6 @@
 {
   "name": "Ficha D&D 5e",
-  "version": "3.9.0",
+  "version": "4.0.0",
   "permissions": [{ "name": "autoplay", "reason": "Sons de dano" }],
   "manifest_version": 1,
   "background_url": "/ficha/background.html",
