@@ -60,6 +60,13 @@
   #slotMax input { width:44px; }
   #addResource { width:100%; border-style:dashed; background:none; color:var(--dim); }
   #dcBonus, #atkBonus { width:48px; }
+  .stats label { display:block; font-size:10px; color:#6fc3ff; }
+  .stats #hptemp { width:36px; font-size:12px; color:#6fc3ff; }
+  nav button { padding:7px 2px; }
+  .lore { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:6px; }
+  .lore label { display:flex; flex-direction:column; gap:2px; font-size:11px; color:var(--dim); min-width:0; }
+  .lore input { width:100%; } .lore .wide { grid-column:1/-1; }
+  .lore textarea { width:100%; resize:vertical; }
   #hdEdit { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; align-items:center; margin:6px 0; }
   #hdEdit input { width:100%; }
   footer { border-top:1px solid var(--line); padding:5px 10px; }
@@ -76,7 +83,7 @@
 <template id="tpl">
 <div class="row"><input id="name" placeholder="Nome do personagem"><label>Nível <input id="level" type="number" min="1" max="20"></label></div>
 <div class="stats">
-  <div><small>HP</small><input id="hp" type="number" min="0" aria-label="HP atual">/<input id="hpmax" type="number" min="0" aria-label="HP máximo"></div>
+  <div><small>HP</small><input id="hp" type="number" min="0" aria-label="HP atual">/<input id="hpmax" type="number" min="0" aria-label="HP máximo"><label>+ <input id="hptemp" type="number" min="0" aria-label="HP temporário"> temp.</label></div>
   <div><small>CA</small><input id="ac" type="number" aria-label="CA"></div>
   <div><small>Prof.</small><b id="prof"></b></div>
   <div><small>Perc.</small><b id="perc" title="Percepção passiva"></b></div>
@@ -87,8 +94,9 @@
   <button id="init"></button>
 </div>
 <label class="row gm"><input id="secret" type="checkbox"> Rolagem secreta</label>
+<label class="row"><input id="inspiration" type="checkbox"> Inspiração</label>
 <label class="row">Volume dos efeitos <input id="vol" type="range" min="0" max="100"></label>
-<nav><button data-tab="combat">Combate</button><button data-tab="res">Recursos</button><button data-tab="tests">Testes</button><button data-tab="info">Ficha</button></nav>
+<nav><button data-tab="combat">Combate</button><button data-tab="res">Recursos</button><button data-tab="tests">Testes</button><button data-tab="lore">Lore</button><button data-tab="info">Ficha</button></nav>
 <section data-pane="combat">
   <h3>Ataques e magias</h3>
   <div id="actions"></div>
@@ -123,6 +131,7 @@
   <h3>Perícias · P proficiente · E especialista</h3>
   <div id="skills"></div>
 </section>
+<section data-pane="lore"><div id="lore" style="margin-top:10px"></div></section>
 <section data-pane="info">
   <div class="row" style="margin-top:10px">
     <label><input id="hidden" type="checkbox"> Ocultar ficha</label>
@@ -142,7 +151,7 @@ const $ = (id) => document.getElementById(id);
 const sign = (n) => (n >= 0 ? `+${n}` : `${n}`);
 const die = (sides) => 1 + Math.floor(Math.random() * sides);
 const KEY = "com.exemplo.ficha/sheet";
-const blank = () => ({ name: "", level: 1, hp: 10, hpmax: 10, ac: 10, scores: {}, saves: {}, skills: {}, actions: [], resources: [], slots: {}, hd: {}, casting: { ability: "", dc: 0, atk: 0, note: "" }, death: { success: 0, fail: 0 }, hidden: false, owner: "" });
+const blank = () => ({ name: "", level: 1, hp: 10, hpmax: 10, ac: 10, scores: {}, saves: {}, skills: {}, actions: [], resources: [], slots: {}, hd: {}, hptemp: 0, inspiration: false, lore: {}, casting: { ability: "", dc: 0, atk: 0, note: "" }, death: { success: 0, fail: 0 }, hidden: false, owner: "" });
 const HP_KEY = "com.owl-trackers/trackers";
 // Número do Owl Trackers chamado CA (ou AC)
 const isAc = (t) => ["ca", "ac"].includes(t.name?.trim().toLowerCase());
@@ -577,6 +586,8 @@ function rest(long) {
   if (long) {
     if (sheet.hp < 1) return warn("Para o descanso longo é preciso ter ao menos 1 HP.");
     sheet.hp = sheet.hpmax;
+    sheet.hptemp = 0; // HP temporário acaba no descanso longo
+    $("hptemp").value = 0;
     sheet.death = { success: 0, fail: 0 };
     // recupera metade do total de dados (mínimo 1), começando pelos maiores
     const hd = hdData();
@@ -660,6 +671,39 @@ function buildResources() {
   }
 }
 
+// [chave, rótulo, tipo]: "s" = linha curta, "t" = texto longo
+const LORE = [
+  ["Identidade", [["classe","Classe(s)"],["raca","Raça"],["antecedente","Antecedente"],["alinhamento","Alinhamento"],["jogador","Nome do jogador"],["xp","Pontos de experiência"],["deslocamento","Deslocamento"],["tamanho","Tamanho"]]],
+  ["Aparência", [["idade","Idade"],["altura","Altura"],["peso","Peso"],["olhos","Cor dos olhos"],["pele","Cor da pele"],["cabelo","Cor do cabelo"]]],
+  ["Personalidade", [["tracos","Traços de personalidade","t"],["ideais","Ideais","t"],["vinculos","Vínculos","t"],["fraquezas","Fraquezas","t"]]],
+  ["Características e proficiências", [["talentos","Características e talentos","t"],["talentosExtra","Características e talentos adicionais","t"],["proficiencias","Outras proficiências e idiomas","t"]]],
+  ["Equipamento e tesouros", [["equipamento","Equipamento","t"],["tesouros","Tesouros","t"]]],
+  ["História e notas", [["historia","História do personagem","t"],["aliados","Aliados e organizações","t"],["notas","Notas do personagem","t"]]],
+];
+const loreOpen = new Set(["Identidade"]);
+
+function buildLore() {
+  for (const [title, fields] of LORE) {
+    const box = el("details", { className: "box", open: loreOpen.has(title) });
+    box.ontoggle = () => (box.open ? loreOpen.add(title) : loreOpen.delete(title));
+    const grid = el("div", { className: "lore" });
+    for (const [key, text, type] of fields) {
+      const input = type === "t" ? el("textarea", { rows: 4, maxLength: 4000 }) : el("input", { maxLength: 100 });
+      input.value = sheet.lore[key] ?? "";
+      input.oninput = () => { sheet.lore = { ...sheet.lore, [key]: input.value }; save(); };
+      const label = el("label", { textContent: text, className: type === "t" ? "wide" : "" });
+      label.append(input);
+      grid.append(label);
+    }
+    box.append(el("summary", { textContent: title }), grid);
+    $("lore").append(box);
+  }
+  $("inspiration").checked = sheet.inspiration;
+  $("inspiration").onchange = () => { sheet.inspiration = $("inspiration").checked; save(); };
+  $("hptemp").value = sheet.hptemp;
+  $("hptemp").oninput = () => { sheet.hptemp = Math.max(0, Math.trunc(Number($("hptemp").value)) || 0); save(); };
+}
+
 // Converte um save ou arquivo em uma ficha válida (sem dono nem "oculta", que são do token)
 function normalize(raw) {
   const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
@@ -693,6 +737,9 @@ function normalize(raw) {
     : [6, 8, 10, 12].includes(Number(raw.hd?.die)) ? { die: Number(raw.hd.die), used: count(raw.hd.used) } : {};
   const c = raw.casting ?? {};
   data.casting = { ability: ["int", "sab", "car"].includes(c.ability) ? c.ability : "", dc: number(c.dc, 0), atk: number(c.atk, 0), note: text(c.note) };
+  data.inspiration = raw.inspiration === true;
+  data.hptemp = Math.max(0, number(raw.hptemp, 0));
+  data.lore = Object.fromEntries(LORE.flatMap(([, fields]) => fields).map(([key]) => [key, text(raw.lore?.[key]).slice(0, 4000)]));
   const marks = (v) => Math.min(3, Math.max(0, Math.trunc(number(v, 0))));
   data.death = { success: marks(raw.death?.success), fail: marks(raw.death?.fail) };
   for (const key of ["level", "hp", "hpmax", "ac"]) data[key] = number(raw[key], base[key]);
@@ -860,6 +907,7 @@ function build(players) {
   };
   renderActions();
   buildResources();
+  buildLore();
   // Marcar a caixa N preenche até N; desmarcar apaga dela em diante
   for (const kind of ["success", "fail"]) {
     const boxes = [0, 1, 2].map((i) => el("input", {
@@ -994,7 +1042,7 @@ async function render() {
   if (!isGM) document.querySelectorAll("#sheet .gm").forEach((n) => n.remove());
   if (!isGM && !mine) {
     $("msg").textContent = "Somente leitura.";
-    document.querySelectorAll("#sheet input, #sheet select, #sheet button:not([data-tab])").forEach((n) => (n.disabled = true));
+    document.querySelectorAll("#sheet input, #sheet select, #sheet textarea, #sheet button:not([data-tab])").forEach((n) => (n.disabled = true));
   }
   document.querySelector("main").scrollTop = scroll;
 }
