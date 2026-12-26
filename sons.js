@@ -1,7 +1,7 @@
 // ===== SEUS SONS =====
 // Coloque o arquivo na pasta "sons" e escreva o nome entre as aspas.
 // Exemplo: cortante: "espada.mp3",
-// Vazio ("") usa o som gerado pelo código.
+// Se o arquivo não existir (ou o nome for ""), toca o som gerado pelo código.
 const ARQUIVOS = {
   cortante: "cortante.mp3",
   perfurante: "perfurante.mp3",

@@ -104,7 +104,8 @@
 </section>
 </template>
 <script type="module">
-import { SONS, tocar, volume } from "./sons.js";
+// o ?t= impede que o navegador use uma cópia antiga do sons.js
+const { SONS, tocar, volume } = await import(`./sons.js?t=${Date.now()}`);
 import OBR from "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk@3.1.0/+esm";
 
 const ABILITIES = { for: "Força", des: "Destreza", con: "Constituição", int: "Inteligência", sab: "Sabedoria", car: "Carisma" };
