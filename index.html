@@ -105,7 +105,7 @@
 </template>
 <script type="module">
 // o ?t= impede que o navegador use uma cópia antiga do sons.js
-const { SONS, tocar, volume } = await import(`./sons.js?t=${Date.now()}`);
+const { SONS, volume } = await import(`./sons.js?t=${Date.now()}`);
 import OBR from "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk@3.1.0/+esm";
 
 const ABILITIES = { for: "Força", des: "Destreza", con: "Constituição", int: "Inteligência", sab: "Sabedoria", car: "Carisma" };
@@ -308,7 +308,7 @@ function renderActions() {
       ...Object.entries(SONS).map(([value, [textContent]]) => el("option", { value, textContent })));
     select.value = action.type ?? "";
     select.onchange = () => { action.type = select.value; save(); };
-    box.append(select, el("button", { textContent: "Ouvir som", onclick: () => tocar(select.value) }));
+    box.append(select);
     box.append(el("button", { textContent: "Apagar", onclick: () => {
       sheet.actions = sheet.actions.filter((a) => a !== action);
       renderActions(); save();
