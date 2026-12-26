@@ -116,10 +116,13 @@ const die = (sides) => 1 + Math.floor(Math.random() * sides);
 const KEY = "com.exemplo.ficha/sheet";
 const blank = () => ({ name: "", level: 1, hp: 10, hpmax: 10, ac: 10, scores: {}, saves: {}, skills: {}, actions: [], death: { success: 0, fail: 0 }, hidden: false, owner: "" });
 const HP_KEY = "com.owl-trackers/trackers";
+// Número do Owl Trackers chamado CA (ou AC)
+const isAc = (t) => ["ca", "ac"].includes(t.name?.trim().toLowerCase());
+const acTracker = (list) => (Array.isArray(list) ? list.find(isAc) ?? null : null);
 // Barra de vida do Owl Trackers: a chamada HP/Vida/PV ou a primeira com máximo
 function hpBar(list) {
   if (!Array.isArray(list)) return null;
-  const bars = list.filter((t) => t.variant === "value-max");
+  const bars = list.filter((t) => t.variant === "value-max" && !isAc(t));
   return bars.find((t) => ["hp", "vida", "pv"].includes(t.name?.trim().toLowerCase())) ?? bars[0] ?? null;
 }
 const openActions = new Set();
@@ -136,28 +139,30 @@ const saveBonus = (a) => mod(a) + (sheet.saves[a] ? prof() : 0);
 const skillBonus = ([name, a]) => mod(a) + prof() * (sheet.skills[name] ?? 0);
 
 // Cada ficha renderizada tem o próprio salvamento, preso ao seu token.
-// O Owl Trackers só é alterado quando o PV foi editado na ficha.
+// O Owl Trackers só é alterado quando o PV ou a CA foram editados na ficha.
 function saver(id, data) {
-  let timer, hpChanged = false;
-  const schedule = (hp = false) => {
-    hpChanged ||= hp;
+  let timer, changed = {};
+  const schedule = (field) => {
+    if (field) changed[field] = true;
     clearTimeout(timer);
     timer = setTimeout(() => {
-      write(id, data, hpChanged);
-      hpChanged = false;
+      write(id, data, changed);
+      changed = {};
     }, 400);
   };
   schedule.cancel = () => clearTimeout(timer);
   return schedule;
 }
 
-async function write(id, data, hpChanged = false) {
+async function write(id, data, changed = {}) {
   try {
     await OBR.scene.items.updateItems([id], (items) => {
       for (const item of items) {
         item.metadata[KEY] = clone(data);
-        const bar = hpChanged && hpBar(item.metadata[HP_KEY]);
+        const bar = changed.hp && hpBar(item.metadata[HP_KEY]);
         if (bar) { bar.value = data.hp; bar.max = data.hpmax; }
+        const ac = changed.ac && acTracker(item.metadata[HP_KEY]);
+        if (ac) ac.value = data.ac;
       }
     });
   } catch (error) {
@@ -479,7 +484,7 @@ function build(players) {
     $(id).oninput = () => {
       sheet[id] = id === "name" ? $(id).value : Number($(id).value);
       update();
-      save();
+      save(id === "ac" ? "ac" : undefined);
     };
   }
   // O PV é corrigido só ao terminar de digitar: "2" no meio de "25" não pode reduzir o PV atual
@@ -492,7 +497,7 @@ function build(players) {
       $("hp").value = sheet.hp;
       $("hpmax").value = sheet.hpmax;
       update();
-      if (valid) save(true);
+      if (valid) save("hp");
     };
   }
   $("addAction").onclick = () => {
@@ -583,7 +588,8 @@ async function render() {
   const self = { id: me, name: await OBR.player.getName() };
   const data = item?.metadata[KEY];
   const bar = hpBar(item?.metadata[HP_KEY]);
-  const next = JSON.stringify([item?.id, item?.type, data, bar?.value, bar?.max, players.map((p) => [p.id, p.name])]);
+  const ac = acTracker(item?.metadata[HP_KEY]);
+  const next = JSON.stringify([item?.id, item?.type, data, bar?.value, bar?.max, ac?.value, players.map((p) => [p.id, p.name])]);
   if (next === signature) return;
   // não redesenha enquanto a pessoa digita na ficha do mesmo token
   const typing = document.activeElement?.matches("#sheet input:not([type=checkbox]), #sheet textarea, #msg textarea");
@@ -596,13 +602,13 @@ async function render() {
 
   if (item?.type !== "IMAGE") return ($("msg").textContent = "Selecione um token no mapa.");
   if (!data) {
-    const create = (base, hpChanged) => {
+    const create = (base, changed) => {
       document.activeElement?.blur();
-      write(item.id, { ...blank(), name: item.text?.plainText || item.name, ...base, owner: isGM ? "" : me }, hpChanged);
+      write(item.id, { ...blank(), name: item.text?.plainText || item.name, ...base, owner: isGM ? "" : me }, changed);
     };
     $("msg").append(
       el("button", { textContent: "Criar ficha neste token", onclick: () => create() }),
-      backupPanel(null, (loaded) => create(loaded, true)));
+      backupPanel(null, (loaded) => create(loaded, { hp: true, ac: true })));
     return;
   }
   const mine = data.owner === me;
@@ -610,6 +616,7 @@ async function render() {
 
   sheet = { ...blank(), ...clone(data) };
   if (bar) Object.assign(sheet, { hp: bar.value, hpmax: bar.max });
+  if (ac) sheet.ac = Number(ac.value) || 0;
   clampHp(sheet);
   save = saver(item.id, sheet);
   $("sheet").append($("tpl").content.cloneNode(true));
@@ -619,7 +626,7 @@ async function render() {
     saveCurrent.cancel(); // uma edição pendente não pode sobrescrever a ficha carregada
     document.activeElement?.blur();
     signature = ""; // força redesenhar a ficha
-    write(item.id, { ...current, ...loaded }, true); // mantém dono e "oculta" do token
+    write(item.id, { ...current, ...loaded }, { hp: true, ac: true }); // mantém dono e "oculta" do token
   }));
   if (!isGM) document.querySelectorAll("#sheet .gm").forEach((n) => n.remove());
   if (!isGM && !mine) {
