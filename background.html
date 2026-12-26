@@ -16,7 +16,7 @@ function notify(key, message) {
 }
 
 OBR.onReady(() => {
-  OBR.broadcast.onMessage("com.exemplo.ficha/som", (e) => sons.then((m) => m.tocar(e.data?.type, e.data?.crit)).catch(console.error));
+  OBR.broadcast.onMessage("com.exemplo.ficha/som", (e) => sons.then((m) => m.tocar(e.data?.type)).catch((erro) => notify("som", `Som: ${erro.message}`)));
   OBR.broadcast.onMessage("com.exemplo.ficha/warn", (e) => notify("aviso", String(e.data)));
   OBR.broadcast.onMessage("com.exemplo.ficha/roll", (e) => {
     const message = String(e.data);
