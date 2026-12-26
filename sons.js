@@ -4,12 +4,12 @@
 // Vazio ("") usa o som gerado pelo código.
 const ARQUIVOS = {
   cortante: "cortante.mp3",
-  perfurante: "",
-  concussao: "",
-  fogo: "",
+  perfurante: "perfurante.mp3",
+  concussao: "concussao.mp3",
+  fogo: "fogo.mp3",
   frio: "",
-  eletrico: "",
-  trovejante: "",
+  eletrico: "eletrico.mp3",
+  trovejante: "trovejante.mp3",
   acido: "",
   veneno: "",
   necrotico: "",
