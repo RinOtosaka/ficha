@@ -65,7 +65,7 @@
 <template id="tpl">
 <div class="row"><input id="name" placeholder="Nome do personagem"><label>Nível <input id="level" type="number" min="1" max="20"></label></div>
 <div class="stats">
-  <div><small>PV</small><input id="hp" type="number" min="0" aria-label="PV atual">/<input id="hpmax" type="number" min="0" aria-label="PV máximo"></div>
+  <div><small>HP</small><input id="hp" type="number" min="0" aria-label="HP atual">/<input id="hpmax" type="number" min="0" aria-label="HP máximo"></div>
   <div><small>CA</small><input id="ac" type="number" aria-label="CA"></div>
   <div><small>Prof.</small><b id="prof"></b></div>
   <div><small>Perc.</small><b id="perc" title="Percepção passiva"></b></div>
@@ -138,7 +138,7 @@ const saveBonus = (a) => mod(a) + (sheet.saves[a] ? prof() : 0);
 const skillBonus = ([name, a]) => mod(a) + prof() * (sheet.skills[name] ?? 0);
 
 // Cada ficha renderizada tem o próprio salvamento, preso ao seu token.
-// O Owl Trackers só é alterado quando o PV ou a CA foram editados na ficha.
+// O Owl Trackers só é alterado quando o HP ou a CA foram editados na ficha.
 function saver(id, data) {
   let timer, changed = {};
   const schedule = (field) => {
@@ -170,7 +170,7 @@ async function write(id, data, changed = {}) {
   }
 }
 
-// PV máximo nunca negativo; PV atual entre 0 e o máximo
+// HP máximo nunca negativo; HP atual entre 0 e o máximo
 function clampHp(data) {
   data.hpmax = Math.max(0, Number(data.hpmax) || 0);
   data.hp = Math.min(Math.max(0, Number(data.hp) || 0), data.hpmax);
@@ -220,9 +220,9 @@ function showDeathMarks() {
   }
 }
 
-// D&D 5e 2014: 10+ é sucesso, 1 natural são duas falhas, 20 natural recupera 1 PV
+// D&D 5e 2014: 10+ é sucesso, 1 natural são duas falhas, 20 natural recupera 1 HP
 function deathSave() {
-  if (sheet.hp > 0) return warn("Só se rola resistência contra a morte com 0 PV.");
+  if (sheet.hp > 0) return warn("Só se rola resistência contra a morte com 0 HP.");
   if (sheet.death.fail >= 3) return warn("O personagem já tem 3 falhas.");
   if (sheet.death.success >= 3) return warn("O personagem já está estável.");
   const rolls = mode ? [die(20), die(20)] : [die(20)];
@@ -235,7 +235,7 @@ function deathSave() {
     sheet.death = { success: 0, fail: 0 };
     $("hp").value = 1;
     update();
-    outcome = "20 natural! Recupera 1 PV";
+    outcome = "20 natural! Recupera 1 HP";
   } else {
     const kind = value >= 10 ? "success" : "fail";
     const total = Math.min(3, sheet.death[kind] + (value === 1 ? 2 : 1));
@@ -486,7 +486,7 @@ function build(players) {
       save(id === "ac" ? "ac" : undefined);
     };
   }
-  // O PV é corrigido só ao terminar de digitar: "2" no meio de "25" não pode reduzir o PV atual
+  // O HP é corrigido só ao terminar de digitar: "2" no meio de "25" não pode reduzir o HP atual
   for (const id of ["hp", "hpmax"]) {
     $(id).value = sheet[id];
     $(id).onchange = () => {
@@ -621,7 +621,7 @@ async function render() {
   $("sheet").append($("tpl").content.cloneNode(true));
   build(isGM ? [self, ...players] : []);
   $("ac").parentElement.querySelector("small").textContent = ac ? "CA · OWL" : "CA"; // mostra se há um tracker ligado
-  $("hp").parentElement.querySelector("small").textContent = bar ? "PV · OWL" : "PV";
+  $("hp").parentElement.querySelector("small").textContent = bar ? "HP · OWL" : "HP";
   const current = sheet, saveCurrent = save;
   $("backup").append(backupPanel(current, (loaded) => {
     saveCurrent.cancel(); // uma edição pendente não pode sobrescrever a ficha carregada
