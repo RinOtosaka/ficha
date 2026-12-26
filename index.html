@@ -621,6 +621,7 @@ async function render() {
   save = saver(item.id, sheet);
   $("sheet").append($("tpl").content.cloneNode(true));
   build(isGM ? [self, ...players] : []);
+  $("ac").parentElement.querySelector("small").textContent = ac ? "CA · OWL" : "CA"; // mostra se há um tracker ligado
   const current = sheet, saveCurrent = save;
   $("backup").append(backupPanel(current, (loaded) => {
     saveCurrent.cancel(); // uma edição pendente não pode sobrescrever a ficha carregada
