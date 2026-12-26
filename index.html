@@ -119,11 +119,10 @@ const HP_KEY = "com.owl-trackers/trackers";
 // Número do Owl Trackers chamado CA (ou AC)
 const isAc = (t) => ["ca", "ac"].includes(t.name?.trim().toLowerCase());
 const acTracker = (list) => (Array.isArray(list) ? list.find(isAc) ?? null : null);
-// Barra de vida do Owl Trackers: a chamada HP/Vida/PV ou a primeira com máximo
+// Barra de vida do Owl Trackers: só a barra chamada HP
 function hpBar(list) {
   if (!Array.isArray(list)) return null;
-  const bars = list.filter((t) => t.variant === "value-max" && !isAc(t));
-  return bars.find((t) => ["hp", "vida", "pv"].includes(t.name?.trim().toLowerCase())) ?? bars[0] ?? null;
+  return list.find((t) => t.variant === "value-max" && t.name?.trim().toLowerCase() === "hp") ?? null;
 }
 const openActions = new Set();
 const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -622,6 +621,7 @@ async function render() {
   $("sheet").append($("tpl").content.cloneNode(true));
   build(isGM ? [self, ...players] : []);
   $("ac").parentElement.querySelector("small").textContent = ac ? "CA · OWL" : "CA"; // mostra se há um tracker ligado
+  $("hp").parentElement.querySelector("small").textContent = bar ? "PV · OWL" : "PV";
   const current = sheet, saveCurrent = save;
   $("backup").append(backupPanel(current, (loaded) => {
     saveCurrent.cancel(); // uma edição pendente não pode sobrescrever a ficha carregada
