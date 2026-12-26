@@ -66,7 +66,6 @@ export async function tocar(tipo, crit) {
       console.error(`Não foi possível tocar ${ARQUIVOS[tipo]}`, erro);
     }
   }
-  if (crit) camadas = [...camadas, ["sine", 110, 30, .6, 1], [N, 3000, 200, .4, .8]];
   for (const [onda, f0, f1, dur, ganho, atraso = 0] of camadas) {
     const t = ctx.currentTime + 0.02 + atraso;
     const amp = ctx.createGain();
