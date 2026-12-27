@@ -325,6 +325,15 @@ async function toToken(change) {
   }
 }
 
+// Põe (ou renova) o efeito na tabela de iniciativa, se tiver duração
+function addEffect(source, fallback) {
+  if (!source.rounds) return;
+  toToken((item) => {
+    const others = (item.metadata["com.exemplo.sit/fx"] ?? []).filter((f) => f.id !== source.id);
+    item.metadata["com.exemplo.sit/fx"] = [...others, { id: source.id, name: source.name || fallback, total: source.rounds, left: source.rounds }];
+  });
+}
+
 function rollInit() {
   const bonus = mod("des"), value = d20("Iniciativa", bonus), hide = isGM && secret;
   toToken((item) => (item.metadata["com.exemplo.sit/init"] = { value, mod: bonus, tie: 0, secret: hide }));
@@ -437,8 +446,8 @@ function renderActions() {
       el("button", { textContent: state && hits() > 1 ? `Dano/Cura (${state.dmg})` : "Dano/Cura", onclick: () => damage(false), disabled: !hit, title: hit ? "" : tip }),
       el("button", { textContent: "Crítico", onclick: () => damage(true), disabled: !hit, title: hit ? "" : tip }),
       el("button", action.slot
-        ? { textContent: `Conjurar (${action.slot}º)`, onclick: () => { if (cast(action.name, action.slot, action.note)) { casts.set(key, { atk: hits(), dmg: hits() }); renderActions(); } } }
-        : { textContent: "Anunciar", onclick: () => send(`usa ${action.name}${action.note ? `: ${action.note}` : ""}`) }));
+        ? { textContent: `Conjurar (${action.slot}º)`, onclick: () => { if (cast(action.name, action.slot, action.note)) { addEffect(action, "Magia"); casts.set(key, { atk: hits(), dmg: hits() }); renderActions(); } } }
+        : { textContent: "Anunciar", onclick: () => { addEffect(action, "Ataque"); send(`usa ${action.name}${action.note ? `: ${action.note}` : ""}`); } }));
     const box = el("details", { open: openActions.has(action.id) });
     box.ontoggle = () => (box.open ? openActions.add(action.id) : openActions.delete(action.id));
     box.append(el("summary", { textContent: "Editar" }));
@@ -463,6 +472,9 @@ function renderActions() {
       count.onchange = () => { casts.delete(key); renderActions(); };
       box.append(el("small", { textContent: "Número de ataques por conjuração" }), count);
     }
+    const rounds = el("input", { type: "number", min: 0, value: action.rounds || "", placeholder: "0", ariaLabel: "Duração do efeito em rodadas" });
+    rounds.oninput = () => { action.rounds = Math.max(0, Math.trunc(Number(rounds.value)) || 0); save(); };
+    box.append(el("small", { textContent: `Efeito na iniciativa ao clicar em ${action.slot ? "Conjurar" : "Anunciar"}: rodadas (0 = não aparece)` }), rounds);
     box.append(el("button", { textContent: "Apagar", onclick: () => {
       sheet.actions = sheet.actions.filter((a) => a !== action);
       renderActions(); save();
@@ -563,10 +575,7 @@ function useResource(r, set) {
   }
   if (roll && SONS[r.type]) OBR.broadcast.sendMessage("com.exemplo.ficha/som", { type: r.type }, { destination: isGM && secret ? "LOCAL" : "ALL" }).catch(console.error);
   const result = roll ? `: ${formatRoll(roll.rolls, roll.bonus, roll.total, roll.minus)}` : "";
-  if (r.rounds) toToken((item) => {
-    const others = (item.metadata["com.exemplo.sit/fx"] ?? []).filter((f) => f.id !== r.id);
-    item.metadata["com.exemplo.sit/fx"] = [...others, { id: r.id, name: r.name || "Habilidade", total: r.rounds, left: r.rounds }];
-  });
+  addEffect(r, "Habilidade");
   send(`usa ${r.name || "habilidade"}${result}${left}${r.note ? ` · ${r.note}` : ""}`);
 }
 
@@ -768,7 +777,7 @@ function normalize(raw) {
     skills: isObject(raw.skills) ? raw.skills : {},
     actions: raw.actions.filter(isObject).map((a, i) => ({
       id: text(a.id) || `${Date.now()}-${i}`,
-      name: text(a.name), bonus: text(a.bonus), dice: text(a.dice), note: text(a.note), type: text(a.type), hits: Math.min(20, Math.max(1, Math.trunc(number(a.hits, 1)))), slot: Math.min(9, Math.max(0, Math.trunc(number(a.slot, 0)))),
+      name: text(a.name), bonus: text(a.bonus), dice: text(a.dice), note: text(a.note), type: text(a.type), hits: Math.min(20, Math.max(1, Math.trunc(number(a.hits, 1)))), slot: Math.min(9, Math.max(0, Math.trunc(number(a.slot, 0)))), rounds: Math.max(0, Math.trunc(number(a.rounds, 0))),
     })),
   };
   data.resources = (Array.isArray(raw.resources) ? raw.resources : []).filter(isObject).map((r, i) => ({
