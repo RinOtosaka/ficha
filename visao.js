@@ -78,12 +78,12 @@ export function iniciarVisao(OBR, isGM, _buildShape, buildImage) {
 
     if (isGM) await tochas(items, escuro, escala, luzes);
 
-    // Áreas de luz locais: degradê quente na luz plena, azulado sumindo na penumbra
+    // Áreas de luz locais (o mestre vê também as dos tokens ocultos): degradê quente na luz plena, azulado sumindo na penumbra
     const quero = new Map();
     for (const i of items) {
       const v = i.metadata[SHEET].vision;
       const [, plena, penumbra, angulo = 360] = luzes[v.luz] ?? LUZES.nenhuma;
-      if (!escuro || !v.on || !i.visible || !(plena + penumbra) || angulo < 360) continue; // só luz em círculo
+      if (!escuro || !v.on || (!isGM && !i.visible) || !(plena + penumbra) || angulo < 360) continue; // só luz em círculo
       const raio = (plena + penumbra) / 1.5 + meio(i); // em quadrados
       const d = raio * dpi * 2, p = (plena / 1.5 + meio(i)) / raio;
       quero.set(`degrade|${i.id}|${d}|${p}`, { i, d, p });
