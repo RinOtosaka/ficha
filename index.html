@@ -152,7 +152,7 @@
     <button id="visInfo" class="gm">Mostrar o que o Smoke gravou</button>
     <pre id="visOut" style="white-space:pre-wrap;word-break:break-all;user-select:text"></pre>
   </div>
-  <small>Ficha versão 5.6.2</small>
+  <small>Ficha versão 5.6.3</small>
   <div class="row" style="margin-top:10px">
     <label><input id="hidden" type="checkbox"> Ocultar ficha</label>
     <label class="gm">Dono <select id="owner"></select></label>
@@ -1095,7 +1095,13 @@ async function buildVision() {
     const id = tokenId; // a seleção pode mudar enquanto a biblioteca está aberta
     warn("Abrindo a biblioteca de imagens…");
     try {
-      const [escolha] = (await OBR.assets.downloadImages(false, undefined, "PROP")) ?? [];
+      const abrir = (busca) => OBR.assets.downloadImages(false, busca, "PROP");
+      // se o Owlbear recusar a busca ausente, tenta de novo com um espaço
+      const imagens = await abrir(undefined).catch((e) => {
+        if (!String(e?.error?.message ?? e?.message).includes("defaultSearch")) throw e;
+        return abrir(" ");
+      });
+      const [escolha] = imagens ?? [];
       if (!escolha) return warn("Nenhuma imagem escolhida.");
       const { url, mime, width, height } = escolha.image;
       const img = { url, mime, width, height };
@@ -1118,7 +1124,7 @@ async function buildVision() {
       warn(falta ? `Ícone salvo. Para ele aparecer, ${falta}.` : "Ícone salvo.");
     } catch (error) {
       console.error(error);
-      warn(`Não foi possível escolher a imagem: ${error?.error?.message ?? error?.message ?? JSON.stringify(error)}`);
+      warn(`Não foi possível escolher a imagem (v5.6.3): ${error?.error?.message ?? error?.message ?? JSON.stringify(error)}`);
     }
   };
   $("visImgDef").onclick = () => set("img", undefined);
