@@ -14,7 +14,7 @@ export const LUZES = {
   magia: ["Magia Luz", 6, 6],
   lanterna: ["Lanterna coberta", 9, 9],
 };
-const ICONE = 0.4; // tamanho do ícone da luz, em quadrados
+const ICONE = 0.4; // tamanho padrão do ícone da luz, em quadrados
 const FOLGA = 0.2; // quadrados a mais: o Smoke para um pouco antes do alcance gravado
 export const MINHAS = "com.exemplo.ficha/luzes"; // tipos criados na mesa (metadado da sala)
 export const tiposDeLuz = async (OBR) => ({ ...LUZES, ...(await OBR.room.getMetadata())[MINHAS] });
@@ -96,11 +96,11 @@ export function iniciarVisao(OBR, isGM, buildShape, buildImage) {
     const padrao = { url: new URL("tocha.svg", import.meta.url).href.split("?")[0], mime: "image/svg+xml", width: 100, height: 100 };
     for (const q of quero.values()) {
       q.img = q.token.metadata[SHEET].vision.img ?? padrao;
-      const dpi = Math.max(q.img.width, q.img.height) / ICONE;
+      const { dx = 0, dy = 0, tam = ICONE } = q.token.metadata[SHEET].vision;
+      const dpi = Math.max(q.img.width, q.img.height) / tam;
       const desvio = (meio(q.token) - ICONE / 2) * dpi;
-      const { dx = 0, dy = 0 } = q.token.metadata[SHEET].vision;
       q.grid = { dpi, offset: { x: q.img.width / 2 - desvio - dx * dpi, y: q.img.height / 2 - desvio - dy * dpi } };
-      q.marca = `${q.img.url}|${dpi}|${q.grid.offset.x}|${q.grid.offset.y}`;
+      q.marca = `fundo|${q.img.url}|${dpi}|${q.grid.offset.x}|${q.grid.offset.y}`;
     }
     const atuais = await OBR.scene.items.getItems((i) => i.metadata[TOCHA]);
     const apagar = [], mudar = new Map(), tem = new Set();
@@ -119,6 +119,8 @@ export function iniciarVisao(OBR, isGM, buildShape, buildImage) {
       buildImage({ url: img.url, mime: img.mime, width: img.width, height: img.height }, grid)
         .name("Luz da ficha").position(token.position).attachedTo(id).disableAttachmentBehavior(["SCALE", "ROTATION"])
         .layer("ATTACHMENT").locked(true).disableHit(true).visible(token.visible)
+        // no fundo da camada, para não cobrir as barras do Owl Trackers
+        .zIndex(1).disableAutoZIndex(true)
         .metadata({
           [TOCHA]: marca, [SMOKE + "hasVision"]: true, [SMOKE + "isTorch"]: true, [SMOKE + "visionRange"]: range,
           [SMOKE + "visionSourceRange"]: "0", [SMOKE + "visionFallOff"]: "0", [SMOKE + "visionInAngle"]: "360",
