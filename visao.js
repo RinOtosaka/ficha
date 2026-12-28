@@ -14,12 +14,15 @@ export const LUZES = {
   magia: ["Magia Luz", 6, 6],
   lanterna: ["Lanterna coberta", 9, 9],
 };
+const ICONE = 0.4; // tamanho do ícone da luz, em quadrados
 const FOLGA = 0.2; // quadrados a mais: o Smoke para um pouco antes do alcance gravado
+export const MINHAS = "com.exemplo.ficha/luzes"; // tipos criados na mesa (metadado da sala)
+export const tiposDeLuz = async (OBR) => ({ ...LUZES, ...(await OBR.room.getMetadata())[MINHAS] });
 const DIA = 90, SEM_NADA = 0.75; // alcance com ambiente claro / no escuro sem luz nem visão
 
-export function alcance(v, escuro) {
+export function alcance(v, escuro, luzes = LUZES) {
   if (!escuro) return DIA;
-  const [, plena, penumbra] = LUZES[v.luz] ?? LUZES.nenhuma;
+  const [, plena, penumbra] = luzes[v.luz] ?? LUZES.nenhuma;
   return Math.max(Number(v.escuro) || 0, plena + penumbra) || SEM_NADA;
 }
 
@@ -36,13 +39,15 @@ export function iniciarVisao(OBR, isGM, buildShape, buildImage) {
     const escala = (await OBR.scene.grid.getScale()).parsed.multiplier; // 1 quadrado = 1,5 m
     const dpi = await OBR.scene.grid.getDpi();
 
+    const luzes = await tiposDeLuz(OBR);
+
     // Só o mestre altera o token, para não haver dois navegadores gravando juntos
     if (isGM) {
       const novos = new Map();
       for (const i of items) {
         const v = i.metadata[SHEET].vision;
         if (!v.on) continue;
-        const range = Math.round((alcance(v, escuro) / 1.5 + meio(i) + FOLGA) * escala * 100) / 100;
+        const range = Math.round((alcance(v, escuro, luzes) / 1.5 + meio(i) + FOLGA) * escala * 100) / 100;
         if (i.metadata[SMOKE + "hasVision"] !== true || Number(i.metadata[SMOKE + "visionRange"]) !== range) novos.set(i.id, range);
       }
       if (novos.size) await OBR.scene.items.updateItems([...novos.keys()], (ds) => {
@@ -53,13 +58,13 @@ export function iniciarVisao(OBR, isGM, buildShape, buildImage) {
       });
     }
 
-    if (isGM) await tochas(items, escuro, escala);
+    if (isGM) await tochas(items, escuro, escala, luzes);
 
     // Anéis locais: amarelo = fim da luz plena, azul = fim da penumbra
     const quero = new Map();
     for (const i of items) {
       const v = i.metadata[SHEET].vision;
-      const [, plena, penumbra] = LUZES[v.luz] ?? LUZES.nenhuma;
+      const [, plena, penumbra] = luzes[v.luz] ?? LUZES.nenhuma;
       if (!escuro || !v.on || !plena) continue;
       for (const [metros, cor] of [[plena, "#ffd75e"], [plena + penumbra, "#6fa8ff"]])
         quero.set(`${i.id}|${metros}|${cor}|${dpi}|${i.visible}|${meio(i)}`, { i, metros, cor });
@@ -79,18 +84,28 @@ export function iniciarVisao(OBR, isGM, buildShape, buildImage) {
   }
 
   // Cria, ajusta ou apaga a tocha de cada token
-  async function tochas(items, escuro, escala) {
+  async function tochas(items, escuro, escala, luzes) {
     const quero = new Map();
     for (const i of items) {
       const v = i.metadata[SHEET].vision;
-      const [, plena, penumbra] = LUZES[v.luz] ?? LUZES.nenhuma;
+      const [, plena, penumbra] = luzes[v.luz] ?? LUZES.nenhuma;
       if (escuro && v.on && plena) quero.set(i.id, { token: i, range: Math.round(((plena + penumbra) / 1.5 + meio(i) + FOLGA) * escala * 100) / 100 });
+    }
+    // O item fica no centro do token (é de lá que sai a luz); só o desenho vai para o canto
+    const padrao = { url: new URL("tocha.svg", import.meta.url).href.split("?")[0], mime: "image/svg+xml", width: 100, height: 100 };
+    for (const q of quero.values()) {
+      q.img = q.token.metadata[SHEET].vision.img ?? padrao;
+      const dpi = Math.max(q.img.width, q.img.height) / ICONE;
+      const desvio = (meio(q.token) - ICONE / 2) * dpi;
+      q.grid = { dpi, offset: { x: q.img.width / 2 - desvio, y: q.img.height / 2 - desvio } };
+      q.marca = `${q.img.url}|${dpi}|${q.grid.offset.x}|${q.grid.offset.y}`;
     }
     const atuais = await OBR.scene.items.getItems((i) => i.metadata[TOCHA]);
     const apagar = [], mudar = new Map(), tem = new Set();
     for (const t of atuais) {
       const q = quero.get(t.attachedTo);
-      if (!q || tem.has(t.attachedTo)) { apagar.push(t.id); continue; }
+      // imagem ou tamanho do token mudou: apaga e cria de novo
+      if (!q || tem.has(t.attachedTo) || t.metadata[TOCHA] !== q.marca) { apagar.push(t.id); continue; }
       tem.add(t.attachedTo);
       if (Number(t.metadata[SMOKE + "visionRange"]) !== q.range) mudar.set(t.id, q.range);
     }
@@ -98,13 +113,12 @@ export function iniciarVisao(OBR, isGM, buildShape, buildImage) {
     if (mudar.size) await OBR.scene.items.updateItems([...mudar.keys()], (ds) => {
       for (const d of ds) d.metadata[SMOKE + "visionRange"] = mudar.get(d.id);
     });
-    const url = new URL("tocha.svg", import.meta.url).href.split("?")[0];
-    const criar = [...quero].filter(([id]) => !tem.has(id)).map(([id, { token, range }]) =>
-      buildImage({ url, mime: "image/svg+xml", width: 100, height: 100 }, { dpi: 250, offset: { x: 50, y: 50 } })
+    const criar = [...quero].filter(([id]) => !tem.has(id)).map(([id, { token, range, img, grid, marca }]) =>
+      buildImage({ url: img.url, mime: img.mime, width: img.width, height: img.height }, grid)
         .name("Luz da ficha").position(token.position).attachedTo(id).disableAttachmentBehavior(["SCALE", "ROTATION"])
         .layer("ATTACHMENT").locked(true).disableHit(true).visible(token.visible)
         .metadata({
-          [TOCHA]: true, [SMOKE + "hasVision"]: true, [SMOKE + "isTorch"]: true, [SMOKE + "visionRange"]: range,
+          [TOCHA]: marca, [SMOKE + "hasVision"]: true, [SMOKE + "isTorch"]: true, [SMOKE + "visionRange"]: range,
           [SMOKE + "visionSourceRange"]: "0", [SMOKE + "visionFallOff"]: "0", [SMOKE + "visionInAngle"]: "360",
           [SMOKE + "visionOutAngle"]: "360", [SMOKE + "visionDark"]: "0",
         })
@@ -116,6 +130,7 @@ export function iniciarVisao(OBR, isGM, buildShape, buildImage) {
   OBR.scene.items.onChange(agendar);
   OBR.scene.onMetadataChange(agendar);
   OBR.scene.grid.onChange(agendar);
+  OBR.room.onMetadataChange(agendar);
   OBR.scene.onReadyChange(agendar);
   agendar();
 }
