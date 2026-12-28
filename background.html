@@ -1,7 +1,7 @@
 <!doctype html>
 <meta charset="utf-8">
 <script type="module">
-import OBR, { buildShape } from "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk@3.1.0/+esm";
+import OBR, { buildShape, buildImage } from "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk@3.1.0/+esm";
 // o ?t= impede que o navegador use uma cópia antiga do sons.js
 const sons = import(`./sons.js?t=${Date.now()}`);
 
@@ -51,7 +51,7 @@ const agendar = () => (fila = fila.then(conferir).catch(console.error));
 
 OBR.onReady(async () => {
   const gm = (await OBR.player.getRole()) === "GM";
-  import(`./visao.js?t=${Date.now()}`).then((m) => m.iniciarVisao(OBR, gm, buildShape)).catch(console.error);
+  import(`./visao.js?t=${Date.now()}`).then((m) => m.iniciarVisao(OBR, gm, buildShape, buildImage)).catch(console.error);
   if ((await OBR.player.getRole()) === "GM") {
     OBR.scene.items.onChange(agendar);
     OBR.scene.onReadyChange((pronto) => { if (!pronto) ultimoHp.clear(); agendar(); });
