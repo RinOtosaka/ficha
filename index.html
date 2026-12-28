@@ -138,27 +138,30 @@
 <section data-pane="info">
   <div class="box" id="visionBox"><h3>Visão (Smoke &amp; Spectre)</h3>
     <label class="row"><input id="visOn" type="checkbox"> A ficha controla a visão deste token</label>
-    <label class="row">Visão no escuro (m) <input id="visDark" type="number" min="0" step="1.5"></label>
+    <label class="row">Visão no escuro (m, 0 = sem) <input id="visDark" type="number" min="0" step="1.5"></label>
     <label class="row">Luz que carrega <select id="visLight"></select></label>
     <label class="row gm"><input id="visNight" type="checkbox"> Cena no escuro (vale para todos)</label>
+    <div class="row" id="coneRow" hidden>Direção do cone <button id="visDirMenos" aria-label="Girar cone para a esquerda">−</button><b id="visDir"></b><button id="visDirMais" aria-label="Girar cone para a direita">+</button></div>
     <div class="row">Ícone da luz <button id="visImg">Escolher imagem</button><button id="visImgDef">Chama padrão</button></div>
-    <label class="row">Ícone: tamanho <input id="visTam" type="range" min="0.2" max="3" step="0.1"></label>
-    <label class="row">Ícone: esquerda ↔ direita <input id="visDx" type="range" min="-3" max="3" step="0.1"></label>
-    <label class="row">Ícone: cima ↕ baixo <input id="visDy" type="range" min="-3" max="3" step="0.1"></label>
+    <div class="row">Ícone: tamanho <button id="visTamMenos" aria-label="Diminuir o tamanho">−</button><b id="visTam"></b><button id="visTamMais" aria-label="Aumentar o tamanho">+</button></div>
+    <div class="row">Ícone: horizontal (− esquerda, + direita) <button id="visDxMenos" aria-label="Diminuir a posição horizontal">−</button><b id="visDx"></b><button id="visDxMais" aria-label="Aumentar a posição horizontal">+</button></div>
+    <div class="row">Ícone: vertical (− cima, + baixo) <button id="visDyMenos" aria-label="Diminuir a posição vertical">−</button><b id="visDy"></b><button id="visDyMais" aria-label="Aumentar a posição vertical">+</button></div>
     <div class="row"><button id="visPos">Tamanho e posição padrão</button></div>
     <details id="luzBox"><summary>Criar ou apagar tipos de luz</summary>
       <label class="row">Nome <input id="luzNome" maxlength="30"></label>
       <label class="row">Luz plena (m) <input id="luzPlena" type="number" min="0" step="1.5"></label>
       <label class="row">Penumbra além da plena (m) <input id="luzPen" type="number" min="0" step="1.5"></label>
+      <label class="row">Ângulo do cone (graus, 360 = círculo) <input id="luzAng" type="number" min="10" max="360" step="5" value="360"></label>
       <div class="row"><button id="luzSalvar">Salvar tipo</button><button id="luzApagar">Apagar o selecionado</button></div>
     </details>
     <small>Anel amarelo: luz plena. Anel azul: penumbra.</small>
     <button id="visInfo" class="gm">Mostrar o que o Smoke gravou</button>
     <pre id="visOut" style="white-space:pre-wrap;word-break:break-all;user-select:text"></pre>
   </div>
-  <small>Ficha versão 5.8.0</small>
+  <small>Ficha versão 5.11.0</small>
   <div class="row" style="margin-top:10px">
     <label><input id="hidden" type="checkbox"> Ocultar ficha</label>
+    <label class="gm"><input id="tokenHide" type="checkbox"> Só o mestre vê o token</label>
     <label class="gm">Dono <select id="owner"></select></label>
   </div>
   <div id="backup"></div>
@@ -825,6 +828,7 @@ function normalize(raw) {
   if (data.vision && raw.vision.img?.url) data.vision.img = { url: text(raw.vision.img.url), mime: text(raw.vision.img.mime), width: number(raw.vision.img.width, 100), height: number(raw.vision.img.height, 100) };
   if (data.vision) for (const k of ["dx", "dy"]) data.vision[k] = Math.min(3, Math.max(-3, number(raw.vision[k], 0)));
   if (data.vision) data.vision.tam = Math.min(3, Math.max(0.2, number(raw.vision.tam, 0.4)));
+  if (data.vision) data.vision.dir = ((number(raw.vision.dir, 0) % 360) + 360) % 360;
   data.lore = Object.fromEntries(LORE.flatMap(([, fields]) => fields).map(([key]) => [key, text(raw.lore?.[key]).slice(0, 4000)]));
   if (typeof raw.caster === "boolean") data.caster = raw.caster;
   const marks = (v) => Math.min(3, Math.max(0, Math.trunc(number(v, 0))));
@@ -1067,13 +1071,14 @@ async function buildVision() {
   $("visOn").checked = v.on;
   $("visDark").value = v.escuro;
   const select = $("visLight"), box = $("luzBox"), apagar = $("luzApagar");
-  const campos = [$("luzNome"), $("luzPlena"), $("luzPen")], salvar = $("luzSalvar");
+  const campos = [$("luzNome"), $("luzPlena"), $("luzPen")], campoAng = $("luzAng"), salvar = $("luzSalvar");
   box.open = luzAberta;
   box.ontoggle = () => (luzAberta = box.open);
   const minhas = async () => (await OBR.room.getMetadata())[MINHAS] ?? {};
   const listar = async () => {
     const todas = await tiposDeLuz(OBR);
-    select.replaceChildren(...Object.entries(todas).map(([id, [nome]]) => new Option(nome, id)));
+    select.replaceChildren(...Object.entries(todas).map(([id, [nome, , , angulo = 360]]) => new Option(angulo < 360 ? `${nome} (cone ${angulo}°)` : nome, id)));
+    $("coneRow").hidden = !(todas[v.luz]?.[3] < 360);
     select.value = todas[v.luz] ? v.luz : "nenhuma";
     apagar.disabled = select.disabled || Boolean(LUZES[select.value]); // os tipos do livro ficam
   };
@@ -1081,8 +1086,9 @@ async function buildVision() {
     const [nome, plena, penumbra] = campos.map((c) => c.value.trim());
     if (!nome || !(Number(plena) + Number(penumbra) > 0)) return warn("Dê um nome e pelo menos um alcance maior que zero.");
     const atual = await minhas();
+    const angulo = Math.min(360, Math.max(10, Number(campoAng.value) || 360));
     const id = Object.keys(atual).find((k) => norm(atual[k][0]) === norm(nome)) ?? `l${Date.now()}`;
-    await OBR.room.setMetadata({ [MINHAS]: { ...atual, [id]: [nome, Math.max(0, Number(plena) || 0), Math.max(0, Number(penumbra) || 0)] } });
+    await OBR.room.setMetadata({ [MINHAS]: { ...atual, [id]: [nome, Math.max(0, Number(plena) || 0), Math.max(0, Number(penumbra) || 0), angulo] } });
     set("luz", id);
     await listar();
   };
@@ -1096,7 +1102,7 @@ async function buildVision() {
   await listar();
   $("visOn").onchange = () => set("on", $("visOn").checked);
   $("visDark").onchange = () => set("escuro", Math.max(0, Number($("visDark").value) || 0));
-  select.onchange = () => { set("luz", select.value); apagar.disabled = Boolean(LUZES[select.value]); };
+  select.onchange = async () => { set("luz", select.value); await listar(); };
   $("visImg").onclick = async () => {
     const id = tokenId; // a seleção pode mudar enquanto a biblioteca está aberta
     warn("Abrindo a biblioteca de imagens…");
@@ -1130,21 +1136,32 @@ async function buildVision() {
       warn(falta ? `Ícone salvo. Para ele aparecer, ${falta}.` : "Ícone salvo.");
     } catch (error) {
       console.error(error);
-      warn(`Não foi possível escolher a imagem (v5.8.0): ${error?.error?.message ?? error?.message ?? JSON.stringify(error)}`);
+      warn(`Não foi possível escolher a imagem (v5.11.0): ${error?.error?.message ?? error?.message ?? JSON.stringify(error)}`);
     }
   };
   $("visImgDef").onclick = () => set("img", undefined);
   // move só o desenho; a luz continua saindo do centro do token
-  for (const [campo, chave] of [["visTam", "tam"], ["visDx", "dx"], ["visDy", "dy"]]) {
-    $(campo).value = v[chave] ?? (chave === "tam" ? 0.4 : 0);
-    $(campo).onchange = () => set(chave, Number($(campo).value));
+  const mostrar = [];
+  for (const [campo, chave, min, max, padrao] of [["visTam", "tam", 0.2, 3, 0.4], ["visDx", "dx", -3, 3, 0], ["visDy", "dy", -3, 3, 0]]) {
+    const atual = () => v[chave] ?? padrao;
+    const escrever = () => ($(campo).textContent = atual().toFixed(1).replace(".", ","));
+    escrever();
+    mostrar.push([chave, padrao, escrever]);
+    for (const [fim, passo] of [["Menos", -0.1], ["Mais", 0.1]])
+      $(campo + fim).onclick = () => {
+        set(chave, Math.min(max, Math.max(min, Math.round((atual() + passo) * 10) / 10)));
+        escrever();
+      };
   }
+  const girar = (graus) => {
+    set("dir", ((v.dir ?? 0) + graus + 360) % 360);
+    $("visDir").textContent = `${v.dir}°`;
+  };
+  $("visDir").textContent = `${v.dir ?? 0}°`;
+  $("visDirMenos").onclick = () => girar(-15);
+  $("visDirMais").onclick = () => girar(15);
   $("visPos").onclick = () => {
-    $("visDx").value = $("visDy").value = 0;
-    set("dx", 0);
-    set("dy", 0);
-    $("visTam").value = 0.4;
-    set("tam", 0.4);
+    for (const [chave, padrao, escrever] of mostrar) { set(chave, padrao); escrever(); }
   };
   const night = $("visNight"), info = $("visInfo"), out = $("visOut");
   if (!night) return;
@@ -1175,7 +1192,7 @@ async function render() {
   const data = item?.metadata[KEY];
   const bar = hpBar(item?.metadata[HP_KEY]);
   const ac = acTracker(item?.metadata[HP_KEY]);
-  const next = JSON.stringify([item?.id, item?.type, data, item?.metadata[HP_KEY], players.map((p) => [p.id, p.name])]);
+  const next = JSON.stringify([item?.id, item?.type, data, item?.metadata[HP_KEY], players.map((p) => [p.id, p.name]), item?.visible]);
   if (next === signature) return;
   // não redesenha enquanto a pessoa digita na ficha do mesmo token
   const typing = document.activeElement?.matches("#sheet input:not([type=checkbox]), #sheet textarea, #msg textarea");
@@ -1216,6 +1233,8 @@ async function render() {
   $("sheet").append($("tpl").content.cloneNode(true));
   build(isGM ? [self, ...players] : []);
   buildVision();
+  $("tokenHide").checked = item.visible === false;
+  $("tokenHide").onchange = () => { const hide = $("tokenHide").checked; toToken((i) => (i.visible = !hide)); };
   $("ac").parentElement.querySelector("small").textContent = ac ? "CA · OWL" : "CA"; // mostra se há um tracker ligado
   $("hp").parentElement.querySelector("small").textContent = bar ? "HP · OWL" : "HP";
   const current = sheet, saveCurrent = save;
