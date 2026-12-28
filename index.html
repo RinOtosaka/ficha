@@ -16,13 +16,6 @@
   .row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:8px; }
   #name { flex:1; min-width:0; font-size:17px; font-weight:700; border-color:transparent; background:none; padding-left:3px; }
   #level { width:40px; }
-  .stats { display:grid; grid-template-columns:1.7fr 1fr 1fr 1fr; gap:6px; }
-  .stats > div { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:4px; text-align:center; }
-  .stats small { display:block; font-size:10px; color:var(--dim); text-transform:uppercase; }
-  .stats input, .stats b { font-size:17px; font-weight:700; border:0; background:none; }
-  .stats input { width:40%; } #ac { width:100%; }
-  .bar { height:4px; margin:6px 0 8px; border-radius:2px; background:var(--line); overflow:hidden; }
-  .bar i { display:block; height:100%; }
   .seg { flex:1; display:flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
   .seg button { flex:1; border:0; border-radius:0; background:none; color:var(--dim); padding:6px 2px; }
   .seg button.on { background:var(--sel); color:var(--txt); }
@@ -60,9 +53,6 @@
   #slotMax input { width:44px; }
   #addResource { width:100%; border-style:dashed; background:none; color:var(--dim); }
   #dcBonus, #atkBonus { width:48px; }
-  .stats label { display:block; font-size:10px; color:#6fc3ff; }
-  .stats #hptemp { width:36px; font-size:12px; color:#6fc3ff; }
-  nav button { padding:7px 2px; }
   .lore { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:6px; }
   .lore label { display:flex; flex-direction:column; gap:2px; font-size:11px; color:var(--dim); min-width:0; }
   .lore input { width:100%; } .lore .wide { grid-column:1/-1; }
@@ -74,6 +64,34 @@
   #log { max-height:84px; overflow-y:auto; font-size:12px; color:var(--dim); }
   #log div { padding:3px 0; border-bottom:1px solid var(--line); }
   #log div:first-child { color:var(--txt); }
+  main { padding:0 10px 10px; }
+  #hud { position:sticky; top:0; z-index:5; background:var(--bg); margin:0 -10px 8px; padding:8px 10px 0; }
+  #hud .row { margin-bottom:6px; } .top label { color:var(--dim); }
+  .stats { display:grid; grid-template-columns:1.9fr 1fr .8fr .8fr; gap:6px; margin-bottom:8px; }
+  .stats > div { position:relative; display:flex; flex-wrap:wrap; justify-content:center; align-content:center; align-items:center; min-height:62px; padding:4px; background:var(--card); border-radius:8px; overflow:hidden; }
+  .stats small { width:100%; text-align:center; font-size:10px; color:var(--dim); }
+  .stats input, .stats b { font-size:19px; font-weight:700; border:0; background:none; text-align:center; }
+  .stats .hp input { width:40%; }
+  .stats label { width:100%; text-align:center; font-size:10px; color:#6fc3ff; }
+  .stats #hptemp { width:36px; font-size:12px; color:#6fc3ff; }
+  .stats .shield { background:none; isolation:isolate; }
+  .shield::before { content:""; position:absolute; inset:0 6px; z-index:-1; background:var(--sel); clip-path:polygon(0 0,100% 0,100% 58%,50% 100%,0 58%); }
+  #ac { width:100%; padding-bottom:8px; }
+  .bar { width:100%; height:5px; margin-top:3px; border-radius:3px; background:var(--line); overflow:hidden; } .bar i { display:block; height:100%; }
+  .chips label { display:flex; gap:5px; align-items:center; padding:3px 10px; border:1px solid var(--line); border-radius:20px; cursor:pointer; }
+  .chips label:has(:checked) { background:var(--sel); border-color:var(--acc); }
+  nav button { padding:7px 2px; }
+  h3 { text-transform:none; letter-spacing:0; font-size:13px; color:var(--txt); }
+  h3 span { display:block; font-size:11px; font-weight:400; color:var(--dim); }
+  footer summary { text-transform:none; } #log { max-height:66px; }
+  section > .row:first-child, #lore { margin-top:10px; }
+  .group { margin-top:8px; padding:9px; } .group > summary { font-size:13px; font-weight:700; color:var(--txt); }
+  .group[open] > summary { margin-bottom:9px; }
+  .sub { border-top:1px solid var(--line); padding:8px 0 0; margin-bottom:8px; } .sub > summary { margin-bottom:6px; }
+  .step { display:grid; grid-template-columns:1fr 30px 44px 30px; gap:4px; align-items:center; text-align:center; margin-bottom:5px; } .step span { text-align:left; }
+  #visDark { width:56px; }
+  .ver { display:block; margin-top:8px; color:var(--dim); }
+  button:focus-visible, summary:focus-visible, input:focus-visible { outline:2px solid var(--acc); outline-offset:1px; }
 </style>
 <main>
 <div id="msg">Carregando...</div>
@@ -81,44 +99,41 @@
 </main>
 <footer><details open><summary>Últimas rolagens</summary><div id="log"></div></details></footer>
 <template id="tpl">
-<div class="row"><input id="name" placeholder="Nome do personagem"><label>Nível <input id="level" type="number" min="1" max="20"></label></div>
+<header id="hud">
+<div class="row top"><input id="name" placeholder="Nome do personagem"><label>Nível <input id="level" type="number" min="1" max="20"></label></div>
 <div class="stats">
-  <div><small>HP</small><input id="hp" type="number" min="0" aria-label="HP atual">/<input id="hpmax" type="number" min="0" aria-label="HP máximo"><label>+ <input id="hptemp" type="number" min="0" aria-label="HP temporário"> temp.</label></div>
-  <div><small>CA</small><input id="ac" type="number" aria-label="CA"></div>
+  <div class="hp"><small>HP</small><input id="hp" type="number" min="0" aria-label="HP atual">/<input id="hpmax" type="number" min="0" aria-label="HP máximo"><label>+ <input id="hptemp" type="number" min="0" aria-label="HP temporário"> temp.</label><div class="bar"><i id="hpbar"></i></div></div>
+  <div class="shield"><small>CA</small><input id="ac" type="number" aria-label="CA"></div>
   <div><small>Prof.</small><b id="prof"></b></div>
   <div><small>Perc.</small><b id="perc" title="Percepção passiva"></b></div>
 </div>
-<div class="bar"><i id="hpbar"></i></div>
 <div class="row">
   <div class="seg" id="mode"><button data-mode="">Normal</button><button data-mode="adv">Vantagem</button><button data-mode="dis">Desvant.</button></div>
   <button id="init"></button>
 </div>
-<label class="row gm"><input id="secret" type="checkbox"> Rolagem secreta</label>
-<label class="row"><input id="inspiration" type="checkbox"> Inspiração</label>
-<label class="row">Volume dos efeitos <input id="vol" type="range" min="0" max="100"></label>
-<nav><button data-tab="combat">Combate</button><button data-tab="res">Recursos</button><button data-tab="tests">Testes</button><button data-tab="lore">Lore</button><button data-tab="info">Ficha</button></nav>
+<div class="row chips"><label><input id="inspiration" type="checkbox"> Inspiração</label><label class="gm"><input id="secret" type="checkbox"> Rolagem secreta</label></div>
+<nav><button data-tab="combat">Combate</button><button data-tab="res">Recursos</button><button data-tab="tests">Testes</button><button data-tab="lore">Lore</button><button data-tab="info">Ajustes</button></nav>
+</header>
 <section data-pane="combat">
   <h3>Ataques e magias</h3>
   <div id="actions"></div>
   <button id="addAction">+ Adicionar</button>
   <h3>Outros dados</h3>
   <div class="row"><input id="dice" placeholder="ex.: 1d8+3"><button id="rollDice">Rolar</button></div>
-  <h3>Resistência contra a morte</h3>
+  <details class="box group" data-k="morte"><summary>Resistência contra a morte</summary>
   <div class="death"><span>Sucessos</span><span id="death-success"></span></div>
   <div class="death"><span>Falhas</span><span id="death-fail"></span></div>
   <button id="rollDeath">Rolar resistência contra a morte</button>
+  </details>
 </section>
 <section data-pane="res">
-  <div class="row" style="margin-top:10px"><button id="shortRest">Descanso curto</button><button id="longRest">Descanso longo</button></div>
-  <h3>Dados de vida · descanso curto</h3>
-  <div id="hdRows"></div>
-  <details class="box"><summary>Editar dados de vida (multiclasse)</summary><div id="hdEdit"></div><small id="hdSum"></small></details>
+  <div class="row"><button id="shortRest">Descanso curto</button><button id="longRest">Descanso longo</button></div>
   <h3>Habilidades</h3>
   <div id="resources"></div>
   <button id="addResource">+ Adicionar habilidade</button>
 <label class="row" style="margin-top:14px"><input id="caster" type="checkbox"> O personagem é conjurador</label>
   <div id="casterBox">
-  <h3>Espaços de magia · marcados = disponíveis</h3>
+  <h3>Espaços de magia <span>marcados = disponíveis</span></h3>
   <div id="slots"></div>
   <details class="box" id="slotBox"><summary>Editar espaços</summary><div id="slotMax"></div><button id="wizard">Preencher como mago (pelo nível)</button></details>
   <h3>Conjuração</h3>
@@ -127,45 +142,53 @@
   <div class="row"><span>Ataque mágico <b id="spellAtk"></b></span><label>Extra <input id="atkBonus" type="number"></label></div>
   <div class="row"><input id="castNote" placeholder="Origem dos extras (ex.: varinha +1)" style="width:100%"></div>
   </div>
+  <h3>Dados de vida · descanso curto</h3>
+  <div id="hdRows"></div>
+  <details class="box"><summary>Editar dados de vida (multiclasse)</summary><div id="hdEdit"></div><small id="hdSum"></small></details>
 </section>
 <section data-pane="tests">
-  <h3>Atributos · ☑ salvaguarda proficiente</h3>
+  <h3>Atributos <span>marque as salvaguardas proficientes</span></h3>
   <div id="abilities"></div>
-  <h3>Perícias · P proficiente · E especialista</h3>
+  <h3>Perícias <span>P proficiente, E especialista</span></h3>
   <div id="skills"></div>
 </section>
 <section data-pane="lore"><div id="lore" style="margin-top:10px"></div></section>
+
 <section data-pane="info">
-  <div class="box" id="visionBox"><h3>Visão (Smoke &amp; Spectre)</h3>
-    <label class="row"><input id="visOn" type="checkbox"> A ficha controla a visão deste token</label>
-    <label class="row">Visão no escuro (m, 0 = só o próprio quadrado) <input id="visDark" type="number" min="0" step="1.5"></label>
-    <label class="row"><input id="visCego" type="checkbox"> Cego (desativa a visão)</label>
-    <label class="row">Luz que carrega <select id="visLight"></select></label>
-    <label class="row gm"><input id="visNight" type="checkbox"> Cena no escuro (vale para todos)</label>
-    <div class="row" id="coneRow" hidden>Direção do cone <button id="visDirMenos" aria-label="Girar cone para a esquerda">−</button><b id="visDir"></b><button id="visDirMais" aria-label="Girar cone para a direita">+</button></div>
-    <div class="row">Ícone da luz <button id="visImg">Escolher imagem</button><button id="visImgDef">Chama padrão</button></div>
-    <div class="row">Ícone: tamanho <button id="visTamMenos" aria-label="Diminuir o tamanho">−</button><b id="visTam"></b><button id="visTamMais" aria-label="Aumentar o tamanho">+</button></div>
-    <div class="row">Ícone: horizontal (− esquerda, + direita) <button id="visDxMenos" aria-label="Diminuir a posição horizontal">−</button><b id="visDx"></b><button id="visDxMais" aria-label="Aumentar a posição horizontal">+</button></div>
-    <div class="row">Ícone: vertical (− cima, + baixo) <button id="visDyMenos" aria-label="Diminuir a posição vertical">−</button><b id="visDy"></b><button id="visDyMais" aria-label="Aumentar a posição vertical">+</button></div>
-    <div class="row"><button id="visPos">Tamanho e posição padrão</button></div>
-    <details id="luzBox"><summary>Criar ou apagar tipos de luz</summary>
+<details class="box group" data-k="token" open><summary>Token e acesso</summary>
+<label><input id="hidden" type="checkbox"> Ocultar ficha</label>
+<label class="gm"><input id="tokenHide" type="checkbox"> Só o mestre vê o token</label>
+<label class="gm">Dono <select id="owner"></select></label>
+</details>
+<div id="visionBox">
+<details class="box group" data-k="visao"><summary>Visão e luz</summary>
+<label class="row"><input id="visOn" type="checkbox"> A ficha controla a visão deste token</label>
+<label class="row">Visão no escuro (m, 0 = só o próprio quadrado) <input id="visDark" type="number" min="0" step="1.5"></label>
+<label class="row">Luz que carrega <select id="visLight"></select></label>
+<label class="row"><input id="visCego" type="checkbox"> Cego (desativa a visão)</label>
+<label class="row gm"><input id="visNight" type="checkbox"> Cena no escuro (vale para todos)</label>
+<div class="step" id="coneRow" hidden><span>Direção do cone</span><button id="visDirMenos" aria-label="Girar para a esquerda">−</button><b id="visDir"></b><button id="visDirMais" aria-label="Girar para a direita">+</button></div>
+<details class="sub" data-k="icone"><summary>Ajustar ícone da luz</summary><div class="row"><button id="visImg">Escolher imagem</button><button id="visImgDef">Chama padrão</button></div>
+<div class="step"><span>Tamanho</span><button id="visTamMenos" aria-label="Diminuir o tamanho">−</button><b id="visTam"></b><button id="visTamMais" aria-label="Aumentar o tamanho">+</button></div>
+<div class="step"><span>Horizontal</span><button id="visDxMenos" aria-label="Mover para a esquerda">−</button><b id="visDx"></b><button id="visDxMais" aria-label="Mover para a direita">+</button></div>
+<div class="step"><span>Vertical</span><button id="visDyMenos" aria-label="Mover para cima">−</button><b id="visDy"></b><button id="visDyMais" aria-label="Mover para baixo">+</button></div>
+<button id="visPos">Tamanho e posição padrão</button></details>
+<details id="luzBox" class="sub"><summary>Criar ou apagar tipos de luz</summary>
       <label class="row">Nome <input id="luzNome" maxlength="30"></label>
       <label class="row">Luz plena (m) <input id="luzPlena" type="number" min="0" step="1.5"></label>
       <label class="row">Penumbra além da plena (m) <input id="luzPen" type="number" min="0" step="1.5"></label>
       <label class="row">Ângulo do cone (graus, 360 = círculo) <input id="luzAng" type="number" min="10" max="360" step="5" value="360"></label>
       <div class="row"><button id="luzSalvar">Salvar tipo</button><button id="luzApagar">Apagar o selecionado</button></div>
     </details>
-    
-    <button id="visInfo" class="gm">Mostrar o que o Smoke gravou</button>
-    <pre id="visOut" style="white-space:pre-wrap;word-break:break-all;user-select:text"></pre>
-  </div>
-  <small>Ficha versão 5.14.0</small>
-  <div class="row" style="margin-top:10px">
-    <label><input id="hidden" type="checkbox"> Ocultar ficha</label>
-    <label class="gm"><input id="tokenHide" type="checkbox"> Só o mestre vê o token</label>
-    <label class="gm">Dono <select id="owner"></select></label>
-  </div>
-  <div id="backup"></div>
+<button id="visInfo" class="gm">Mostrar o que o Smoke gravou</button>
+<pre id="visOut" style="white-space:pre-wrap;word-break:break-all;user-select:text"></pre>
+</details>
+</div>
+<details class="box group" data-k="som"><summary>Som</summary>
+<label class="row">Volume dos efeitos <input id="vol" type="range" min="0" max="100"></label>
+</details>
+<div id="backup"></div>
+  <small class="ver">Ficha versão 5.15.0</small>
 </section>
 </template>
 <script type="module">
@@ -222,6 +245,7 @@ const clone = (v) => JSON.parse(JSON.stringify(v));
 let sheet, save, isGM, me, lastId = null, signature = "";
 let labels = []; // atualizam os bônus nos botões
 let backupOpen = true;
+const groups = new Map();
 let mode = "", tab = "combat", secret = false; // sobrevivem ao redesenho da ficha
 const SAVES_KEY = "ficha-saves"; // fichas salvas neste navegador
 
@@ -1238,6 +1262,11 @@ async function render() {
   const gms = [me, ...players.filter((p) => p.role === "GM").map((p) => p.id)];
   build(isGM ? Object.assign(players.filter((p) => p.role !== "GM"), { gms }) : []);
   buildVision();
+  // lembra quais grupos estão abertos quando a ficha é redesenhada
+  document.querySelectorAll("#sheet details[data-k]").forEach((d) => {
+    d.open = groups.get(d.dataset.k) ?? d.open;
+    d.ontoggle = () => groups.set(d.dataset.k, d.open);
+  });
   $("tokenHide").checked = item.visible === false;
   $("tokenHide").onchange = () => { const hide = $("tokenHide").checked; toToken((i) => (i.visible = !hide)); };
   $("ac").parentElement.querySelector("small").textContent = ac ? "CA · OWL" : "CA"; // mostra se há um tracker ligado
