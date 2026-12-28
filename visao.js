@@ -1,4 +1,5 @@
-// Visão pela ficha: grava o alcance nos campos do Smoke & Spectre e desenha os limites de luz.
+import { buildEffect } from "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk@3.1.0/+esm";
+// Visão pela ficha: grava o alcance nos campos do Smoke & Spectre e desenha as áreas de luz.
 export const SHEET = "com.exemplo.ficha/sheet";
 export const AMBIENTE = "com.exemplo.ficha/ambiente"; // metadado da cena: "claro" ou "escuro"
 const SMOKE = "com.battle-system.smoke/";
@@ -20,6 +21,20 @@ export const MINHAS = "com.exemplo.ficha/luzes"; // tipos criados na mesa (metad
 export const tiposDeLuz = async (OBR) => ({ ...LUZES, ...(await OBR.room.getMetadata())[MINHAS] });
 const DIA = 90; // alcance com ambiente claro
 
+// "plena" = fração do raio com luz plena. A cor sai pré-multiplicada pela opacidade.
+const DEGRADE = `
+uniform vec2 size;
+uniform float plena;
+
+half4 main(float2 coord) {
+  float r = length(coord - size * 0.5) / (size.x * 0.5);
+  float borda = max(plena, 0.01);
+  float a = r < borda ? mix(0.32, 0.18, smoothstep(0.0, borda, r)) : 0.18 * (1.0 - smoothstep(borda, 1.0, r));
+  vec3 cor = mix(vec3(1.0, 0.82, 0.42), vec3(0.45, 0.62, 1.0), smoothstep(borda * 0.7, 1.0, r));
+  return half4(cor * a, a);
+}
+`;
+
 export function alcance(v, escuro, luzes = LUZES) {
   if (!escuro) return DIA;
   const [, plena, penumbra, angulo = 360] = luzes[v.luz] ?? LUZES.nenhuma;
@@ -30,7 +45,7 @@ export function alcance(v, escuro, luzes = LUZES) {
 // Metade do tamanho do token em quadrados: o alcance conta a partir da borda, não do centro
 const meio = (i) => (i.image && i.grid ? (i.image.width / i.grid.dpi) * Math.abs(i.scale.x) : 1) / 2;
 
-export function iniciarVisao(OBR, isGM, buildShape, buildImage) {
+export function iniciarVisao(OBR, isGM, _buildShape, buildImage) {
   let fila = Promise.resolve();
 
   async function aplicar() {
@@ -49,7 +64,7 @@ export function iniciarVisao(OBR, isGM, buildShape, buildImage) {
         const v = i.metadata[SHEET].vision;
         if (!v.on) continue;
         const metros = alcance(v, escuro, luzes);
-        const ve = metros > 0; // no escuro, com 0 m e sem luz, a visão é desligada
+        const ve = i.visible && metros > 0; // token oculto, ou no escuro sem alcance: sem visão
         const range = ve ? Math.round((metros / 1.5 + meio(i) + FOLGA) * escala * 100) / 100 : 0;
         if (i.metadata[SMOKE + "hasVision"] !== ve || Number(i.metadata[SMOKE + "visionRange"]) !== range) novos.set(i.id, { ve, range });
       }
@@ -63,26 +78,25 @@ export function iniciarVisao(OBR, isGM, buildShape, buildImage) {
 
     if (isGM) await tochas(items, escuro, escala, luzes);
 
-    // Anéis locais: amarelo = fim da luz plena, azul = fim da penumbra
+    // Áreas de luz locais: degradê quente na luz plena, azulado sumindo na penumbra
     const quero = new Map();
     for (const i of items) {
       const v = i.metadata[SHEET].vision;
       const [, plena, penumbra, angulo = 360] = luzes[v.luz] ?? LUZES.nenhuma;
-      if (!escuro || !v.on || !(plena + penumbra) || angulo < 360) continue; // anéis só para luz em círculo
-      for (const [metros, cor] of [[plena, "#ffd75e"], [plena + penumbra, "#6fa8ff"]])
-        if (metros) quero.set(`${i.id}|${metros}|${cor}|${dpi}|${i.visible}|${meio(i)}`, { i, metros, cor });
+      if (!escuro || !v.on || !i.visible || !(plena + penumbra) || angulo < 360) continue; // só luz em círculo
+      const raio = (plena + penumbra) / 1.5 + meio(i); // em quadrados
+      const d = raio * dpi * 2, p = (plena / 1.5 + meio(i)) / raio;
+      quero.set(`degrade|${i.id}|${d}|${p}`, { i, d, p });
     }
     const atuais = await OBR.scene.local.getItems((l) => l.metadata[ANEL]);
     const sobra = atuais.filter((a) => !quero.has(a.metadata[ANEL])).map((a) => a.id);
     if (sobra.length) await OBR.scene.local.deleteItems(sobra);
     const feitos = new Set(atuais.map((a) => a.metadata[ANEL]));
-    const criar = [...quero].filter(([k]) => !feitos.has(k)).map(([k, { i, metros, cor }]) => {
-      const d = (metros / 1.5 + meio(i)) * dpi * 2;
-      return buildShape().shapeType("CIRCLE").width(d).height(d).position(i.position)
-        .fillOpacity(0).strokeColor(cor).strokeWidth(dpi / 25).strokeOpacity(0.8).strokeDash([dpi / 8, dpi / 8])
-        .attachedTo(i.id).disableAttachmentBehavior(["SCALE", "ROTATION"]).visible(i.visible)
-        .layer("ATTACHMENT").locked(true).disableHit(true).metadata({ [ANEL]: k }).build();
-    });
+    const criar = [...quero].filter(([k]) => !feitos.has(k)).map(([k, { i, d, p }]) =>
+      buildEffect().effectType("STANDALONE").width(d).height(d).sksl(DEGRADE).uniforms([{ name: "plena", value: p }])
+        .position({ x: i.position.x - d / 2, y: i.position.y - d / 2 }) // o efeito nasce pelo canto
+        .attachedTo(i.id).disableAttachmentBehavior(["SCALE", "ROTATION"])
+        .layer("DRAWING").locked(true).disableHit(true).metadata({ [ANEL]: k }).build());
     if (criar.length) await OBR.scene.local.addItems(criar);
 
     // o token pode ter se movido enquanto as luzes eram geradas
@@ -98,10 +112,14 @@ export function iniciarVisao(OBR, isGM, buildShape, buildImage) {
     const pos = new Map((await OBR.scene.items.getItems((i) => ids.has(i.id))).map((i) => [i.id, i.position]));
     const fora = presos.filter((p) => {
       const alvo = pos.get(p.attachedTo);
-      return alvo && Math.hypot(alvo.x - p.position.x, alvo.y - p.position.y) > 0.5;
+      const meia = p.type === "EFFECT" ? p.width / 2 : 0;
+      return alvo && Math.hypot(alvo.x - meia - p.position.x, alvo.y - meia - p.position.y) > 0.5;
     });
     if (fora.length) await api.updateItems(fora.map((p) => p.id), (ds) => {
-      for (const d of ds) d.position = { ...pos.get(d.attachedTo) };
+      for (const d of ds) {
+        const meia = d.type === "EFFECT" ? d.width / 2 : 0, alvo = pos.get(d.attachedTo);
+        d.position = { x: alvo.x - meia, y: alvo.y - meia };
+      }
     });
   }
 
@@ -111,7 +129,7 @@ export function iniciarVisao(OBR, isGM, buildShape, buildImage) {
     for (const i of items) {
       const v = i.metadata[SHEET].vision;
       const [, plena, penumbra, angulo = 360] = luzes[v.luz] ?? LUZES.nenhuma;
-      if (escuro && v.on && plena + penumbra) quero.set(i.id, { token: i, angulo, range: Math.round(((plena + penumbra) / 1.5 + meio(i) + FOLGA) * escala * 100) / 100 });
+      if (escuro && v.on && i.visible && plena + penumbra) quero.set(i.id, { token: i, angulo, range: Math.round(((plena + penumbra) / 1.5 + meio(i) + FOLGA) * escala * 100) / 100 });
     }
     // O item fica no centro do token (é de lá que sai a luz); só o desenho vai para o canto,
     // deslocado por dx/dy (em quadrados; positivo = direita / baixo)

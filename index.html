@@ -154,11 +154,11 @@
       <label class="row">Ângulo do cone (graus, 360 = círculo) <input id="luzAng" type="number" min="10" max="360" step="5" value="360"></label>
       <div class="row"><button id="luzSalvar">Salvar tipo</button><button id="luzApagar">Apagar o selecionado</button></div>
     </details>
-    <small>Anel amarelo: luz plena. Anel azul: penumbra.</small>
+    <small>Área amarelada: luz plena. Borda azulada que some: penumbra.</small>
     <button id="visInfo" class="gm">Mostrar o que o Smoke gravou</button>
     <pre id="visOut" style="white-space:pre-wrap;word-break:break-all;user-select:text"></pre>
   </div>
-  <small>Ficha versão 5.11.0</small>
+  <small>Ficha versão 5.12.0</small>
   <div class="row" style="margin-top:10px">
     <label><input id="hidden" type="checkbox"> Ocultar ficha</label>
     <label class="gm"><input id="tokenHide" type="checkbox"> Só o mestre vê o token</label>
@@ -1136,7 +1136,7 @@ async function buildVision() {
       warn(falta ? `Ícone salvo. Para ele aparecer, ${falta}.` : "Ícone salvo.");
     } catch (error) {
       console.error(error);
-      warn(`Não foi possível escolher a imagem (v5.11.0): ${error?.error?.message ?? error?.message ?? JSON.stringify(error)}`);
+      warn(`Não foi possível escolher a imagem (v5.12.0): ${error?.error?.message ?? error?.message ?? JSON.stringify(error)}`);
     }
   };
   $("visImgDef").onclick = () => set("img", undefined);

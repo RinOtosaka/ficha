@@ -1,6 +1,6 @@
 {
   "name": "Ficha D&D 5e",
-  "version": "5.11.0",
+  "version": "5.12.0",
   "permissions": [
     {
       "name": "autoplay",
@@ -12,7 +12,7 @@
   "action": {
     "title": "Ficha D&D 5e",
     "icon": "/ficha/icon.svg",
-    "popover": "/ficha/index.html?v=5110",
+    "popover": "/ficha/index.html?v=5120",
     "width": 340,
     "height": 600
   }
