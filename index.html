@@ -23,10 +23,24 @@
   nav button { flex:1; background:none; border:0; border-bottom:2px solid transparent; border-radius:0; color:var(--dim); padding:7px; }
   nav button.on { color:var(--txt); border-color:var(--acc); }
   .card, #abilities > div, details.box { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:7px; margin-bottom:6px; }
-  .act { display:flex; flex-wrap:wrap; gap:4px; } .act b { width:100%; }
   summary { cursor:pointer; color:var(--dim); font-size:11px; }
-  .card summary { margin-top:6px; }
-  .card input { width:100%; margin:4px 0 0; } .card details button { margin-top:4px; }
+  .card { padding:9px; margin-bottom:8px; }
+  .head { display:flex; gap:8px; align-items:center; }
+  .title { flex:1; min-width:0; overflow-wrap:anywhere; }
+  .title b { display:block; }
+  .title small { display:block; font-size:11px; color:var(--dim); }
+  .head > button { flex:none; min-width:84px; background:var(--sel); border-color:#4a4380; }
+  .rolls { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; margin-top:8px; }
+  .rolls button { padding:6px 2px; white-space:nowrap; }
+  .uses { display:flex; gap:6px; align-items:center; margin-top:8px; }
+  .uses button { width:32px; padding:3px 0; }
+  .uses b { min-width:52px; text-align:center; }
+  .card > details { margin-top:8px; border-top:1px solid var(--line); padding-top:6px; }
+  .form { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:8px; }
+  .form label { display:flex; flex-direction:column; gap:2px; min-width:0; font-size:11px; color:var(--dim); }
+  .form .wide { grid-column:1/-1; }
+  .form input, .form select { width:100%; min-width:0; text-align:left; font-size:13px; }
+  .form .del { grid-column:1/-1; justify-self:end; color:#ff8d8d; }
   #addAction { width:100%; border-style:dashed; background:none; color:var(--dim); }
   #dice { flex:1; min-width:0; }
   .death { display:flex; align-items:center; gap:5px; margin-bottom:6px; color:var(--dim); }
@@ -44,8 +58,8 @@
   .backup { display:flex; flex-wrap:wrap; gap:4px; align-items:center; margin-top:6px; }
   .backup select { flex:1; min-width:0; }
   .backup textarea { width:100%; font:11px monospace; }
-  .res { display:flex; flex-wrap:wrap; gap:5px; align-items:center; }
-  .res b { flex:1; min-width:0; } .owl { font-size:10px; color:var(--acc); }
+  #hdRows b { flex:1; }
+  .owl { font-size:10px; color:var(--acc); }
   .slot { display:flex; flex-wrap:wrap; gap:5px; align-items:center; margin-bottom:6px; }
   .slot > span:first-child { width:26px; color:var(--dim); }
   .slot input { width:16px; height:16px; }
@@ -128,6 +142,9 @@
 </section>
 <section data-pane="res">
   <div class="row"><button id="shortRest">Descanso curto</button><button id="longRest">Descanso longo</button></div>
+  <h3>Dados de vida · descanso curto</h3>
+  <div id="hdRows"></div>
+  <details class="box"><summary>Editar dados de vida (multiclasse)</summary><div id="hdEdit"></div><small id="hdSum"></small></details>
   <h3>Habilidades</h3>
   <div id="resources"></div>
   <button id="addResource">+ Adicionar habilidade</button>
@@ -142,9 +159,6 @@
   <div class="row"><span>Ataque mágico <b id="spellAtk"></b></span><label>Extra <input id="atkBonus" type="number"></label></div>
   <div class="row"><input id="castNote" placeholder="Origem dos extras (ex.: varinha +1)" style="width:100%"></div>
   </div>
-  <h3>Dados de vida · descanso curto</h3>
-  <div id="hdRows"></div>
-  <details class="box"><summary>Editar dados de vida (multiclasse)</summary><div id="hdEdit"></div><small id="hdSum"></small></details>
 </section>
 <section data-pane="tests">
   <h3>Atributos <span>marque as salvaguardas proficientes</span></h3>
@@ -188,7 +202,7 @@
 <label class="row">Volume dos efeitos <input id="vol" type="range" min="0" max="100"></label>
 </details>
 <div id="backup"></div>
-  <small class="ver">Ficha versão 5.15.0</small>
+  <small class="ver">Ficha versão 5.16.0</small>
 </section>
 </template>
 <script type="module">
@@ -487,50 +501,56 @@ function renderActions() {
       else casts.delete(key);
       renderActions();
     };
-    const title = el("b", { textContent: action.name || "Sem nome" });
-    const buttons = el("div", { className: "act" });
+    const title = el("b"), info = el("small");
+    const show = () => {
+      title.textContent = action.name || "Sem nome";
+      const bonus = action.bonus.trim();
+      info.textContent = [bonus && (norm(bonus) === "magia" ? "ataque mágico" : `ataque ${/^\d/.test(bonus) ? "+" : ""}${bonus}`), action.dice.trim(), action.note.trim()].filter(Boolean).join(" · ");
+    };
+    show();
     const hit = !action.slot || Boolean(state), atk = !action.slot || state?.atk > 0;
     const tip = action.slot ? "Conjure a magia primeiro" : "";
-    buttons.append(title,
+    const name = el("div", { className: "title" });
+    name.append(title, info);
+    const head = el("div", { className: "head" });
+    head.append(name, el("button", action.slot
+      ? { textContent: `Conjurar ${action.slot}º`, onclick: () => { if (cast(action.name, action.slot, action.note)) { addEffect(action, "Magia"); casts.set(key, { atk: hits(), dmg: hits() }); renderActions(); } } }
+      : { textContent: "Anunciar", onclick: () => { addEffect(action, "Ataque"); send(`usa ${action.name}${action.note ? `: ${action.note}` : ""}`); } }));
+    const buttons = el("div", { className: "rolls" });
+    buttons.append(
       el("button", { textContent: state && hits() > 1 ? `Atacar (${state.atk})` : "Atacar", onclick: attack, disabled: !atk, title: atk ? "" : tip }),
-      el("button", { textContent: state && hits() > 1 ? `Dano/Cura (${state.dmg})` : "Dano/Cura", onclick: () => damage(false), disabled: !hit, title: hit ? "" : tip }),
-      el("button", { textContent: "Crítico", onclick: () => damage(true), disabled: !hit, title: hit ? "" : tip }),
-      el("button", action.slot
-        ? { textContent: `Conjurar (${action.slot}º)`, onclick: () => { if (cast(action.name, action.slot, action.note)) { addEffect(action, "Magia"); casts.set(key, { atk: hits(), dmg: hits() }); renderActions(); } } }
-        : { textContent: "Anunciar", onclick: () => { addEffect(action, "Ataque"); send(`usa ${action.name}${action.note ? `: ${action.note}` : ""}`); } }));
+      el("button", { textContent: state && hits() > 1 ? `Dano (${state.dmg})` : "Dano/Cura", onclick: () => damage(false), disabled: !hit, title: hit ? "" : tip }),
+      el("button", { textContent: "Crítico", onclick: () => damage(true), disabled: !hit, title: hit ? "" : tip }));
     const box = el("details", { open: openActions.has(action.id) });
     box.ontoggle = () => (box.open ? openActions.add(action.id) : openActions.delete(action.id));
-    box.append(el("summary", { textContent: "Editar" }));
-    for (const [field, placeholder] of [["name", "Nome (ex.: Espada longa, Bola de Fogo)"], ["bonus", "Bônus de ataque (ex.: 5)"], ["dice", "Dano ou cura (ex.: 8d6)"], ["note", "Notas (ex.: CD 14 Des, alcance 45 m)"]]) {
-      const input = el("input", { value: action[field], placeholder });
-      input.oninput = () => {
-        action[field] = input.value;
-        title.textContent = action.name || "Sem nome";
-        save();
-      };
-      box.append(input);
+    const form = el("div", { className: "form" });
+    box.append(el("summary", { textContent: "Editar" }), form);
+    for (const [key2, text, placeholder, wide] of [["name", "Nome", "ex.: Bola de Fogo", true], ["bonus", "Bônus de ataque", "ex.: 5"], ["dice", "Dano ou cura", "ex.: 8d6"], ["note", "Notas", "ex.: CD 14 Des, alcance 45 m", true]]) {
+      const input = el("input", { value: action[key2], placeholder });
+      input.oninput = () => { action[key2] = input.value; show(); save(); };
+      form.append(field(text, input, wide));
     }
-    const select = el("select", { ariaLabel: "Tipo de dano (define o som)" });
-    select.append(el("option", { value: "", textContent: "Tipo de dano: sem som" }),
+    const select = el("select");
+    select.append(el("option", { value: "", textContent: "Sem som" }),
       ...Object.entries(SONS).map(([value, [textContent]]) => el("option", { value, textContent })));
     select.value = action.type ?? "";
     select.onchange = () => { action.type = select.value; save(); };
-    box.append(select, slotSelect(action, renderActions));
+    form.append(field("Tipo de dano (som)", select, true), field("Espaço de magia", slotSelect(action, renderActions), true));
     if (action.slot) {
       const count = el("input", { type: "number", min: 1, max: 20, value: hits() });
       count.oninput = () => { action.hits = Number(count.value); save(); };
       count.onchange = () => { casts.delete(key); renderActions(); };
-      box.append(el("small", { textContent: "Número de ataques por conjuração" }), count);
+      form.append(field("Ataques por conjuração", count));
     }
-    const rounds = el("input", { type: "number", min: 0, value: action.rounds || "", placeholder: "0", ariaLabel: "Duração do efeito em rodadas" });
+    const rounds = el("input", { type: "number", min: 0, value: action.rounds || "", placeholder: "0 = não aparece" });
     rounds.oninput = () => { action.rounds = Math.max(0, Math.trunc(Number(rounds.value)) || 0); save(); };
-    box.append(el("small", { textContent: `Efeito na iniciativa ao clicar em ${action.slot ? "Conjurar" : "Anunciar"}: rodadas (0 = não aparece)` }), rounds);
-    box.append(el("button", { textContent: "Apagar", onclick: () => {
+    form.append(field("Rodadas na iniciativa", rounds));
+    form.append(el("button", { className: "del", textContent: "Apagar", onclick: () => {
       sheet.actions = sheet.actions.filter((a) => a !== action);
       renderActions(); save();
     } }));
     const wrapper = el("div", { className: "card" });
-    wrapper.append(buttons, box);
+    wrapper.append(head, buttons, box);
     return wrapper;
   }));
 }
@@ -632,55 +652,68 @@ function useResource(r, set) {
 function renderResources() {
   $("resources").replaceChildren(...sheet.resources.map((r) => {
     const link = linked(owl, r.name);
-    const count = el("span");
-    const title = el("b", { textContent: r.name || "Sem nome" });
-    const show = () => (count.textContent = r.slot
-      ? `${r.slot}º: ${sheet.slots[r.slot]?.current ?? 0}/${sheet.slots[r.slot]?.max ?? 0}`
-      : r.max ? `${r.current}/${r.max}` : "sem limite");
+    const count = el("b"), title = el("b"), info = el("small");
+    const RESTS = { short: "recupera no descanso curto ou longo", long: "recupera no descanso longo", none: "não recupera com descanso" };
+    const show = () => {
+      title.textContent = r.name || "Sem nome";
+      count.textContent = r.slot
+        ? `${sheet.slots[r.slot]?.current ?? 0}/${sheet.slots[r.slot]?.max ?? 0}`
+        : r.max ? `${r.current}/${r.max}` : "∞";
+      info.textContent = [r.slot ? `espaço de ${r.slot}º nível` : r.max ? RESTS[r.rest] : "sem limite de usos", r.dice?.trim(), r.note?.trim()].filter(Boolean).join(" · ");
+    };
     const set = (value) => {
       r.current = Math.max(0, r.max ? Math.min(value, r.max) : value);
       show(); save(`r:${r.id}`);
     };
-    const head = el("div", { className: "res" });
-    head.append(title, el("span", { className: "owl", textContent: link && !r.slot ? "OWL" : "" }), count,
-      el("button", { textContent: "Usar", onclick: () => useResource(r, set) }),
-      el("button", { textContent: "−", title: "Gastar sem anunciar", onclick: () => set(r.current - 1) }),
+    const titles = el("div", { className: "title" });
+    titles.append(title, info);
+    const head = el("div", { className: "head" });
+    head.append(titles, el("button", { textContent: "Usar", onclick: () => useResource(r, set) }));
+    const uses = el("div", { className: "uses" });
+    if (r.slot) uses.append(el("span", { textContent: "Espaços:" }), count);
+    else if (r.max) uses.append(el("button", { textContent: "−", title: "Gastar sem anunciar", onclick: () => set(r.current - 1) }), count,
       el("button", { textContent: "+", title: "Recuperar", onclick: () => set(r.current + 1) }));
-    if (r.slot) head.querySelectorAll("button:not(:first-of-type)").forEach((b) => b.remove());
+    if (link && !r.slot) uses.append(el("span", { className: "owl", textContent: "OWL" }));
     show();
     const box = el("details", { open: openActions.has(r.id) });
     box.ontoggle = () => (box.open ? openActions.add(r.id) : openActions.delete(r.id));
     const name = el("input", { value: r.name, placeholder: "Nome (igual ao do Owl para ligar)" });
-    name.oninput = () => { r.name = name.value; title.textContent = r.name || "Sem nome"; save(); };
+    name.oninput = () => { r.name = name.value; show(); save(); };
     name.onchange = () => setTimeout(refresh, 600); // puxa o valor do tracker recém-ligado
-    const max = el("input", { type: "number", min: 0, value: r.max, placeholder: "Usos máximos", ariaLabel: "Usos máximos" });
+    const max = el("input", { type: "number", min: 0, value: r.max });
     max.oninput = () => {
       const value = Math.max(0, Math.trunc(Number(max.value)) || 0);
       r.current = Math.max(0, value - (r.max - r.current));
       r.max = value;
       show(); save(`r:${r.id}`);
     };
-    const rest = el("select", { ariaLabel: "Quando recupera" });
+    max.onchange = () => renderResources(); // mostra ou esconde o contador
+    const rest = el("select");
     rest.append(new Option("Recupera no descanso curto ou longo", "short"), new Option("Recupera só no descanso longo", "long"), new Option("Não recupera com descanso", "none"));
     rest.value = r.rest;
-    rest.onchange = () => { r.rest = rest.value; save(); };
-    const dice = el("input", { value: r.dice ?? "", placeholder: "Dado ao usar (ex.: 1d10+3), opcional" });
-    dice.oninput = () => { r.dice = dice.value; save(); };
-    const type = el("select", { ariaLabel: "Tipo (define o som)" });
+    rest.onchange = () => { r.rest = rest.value; show(); save(); };
+    const dice = el("input", { value: r.dice ?? "", placeholder: "ex.: 1d10+3" });
+    dice.oninput = () => { r.dice = dice.value; show(); save(); };
+    const type = el("select");
     type.append(new Option("Sem som", ""), ...Object.entries(SONS).map(([value, [text]]) => new Option(text, value)));
     type.value = r.type ?? "";
     type.onchange = () => { r.type = type.value; save(); };
-    const rounds = el("input", { type: "number", min: 0, value: r.rounds || "", placeholder: "0", ariaLabel: "Duração do efeito em rodadas" });
+    const rounds = el("input", { type: "number", min: 0, value: r.rounds || "", placeholder: "0 = não aparece" });
     rounds.oninput = () => { r.rounds = Math.max(0, Math.trunc(Number(rounds.value)) || 0); save(); };
-    const note = el("input", { value: r.note, placeholder: "Notas" });
-    note.oninput = () => { r.note = note.value; save(); };
-    box.append(el("summary", { textContent: "Editar" }), name, slotSelect(r, renderResources), ...(r.slot ? [] : [el("small", { textContent: "Usos máximos (0 = sem limite, para habilidades com dado)" }), max, rest]), dice, type, note, el("small", { textContent: "Efeito na iniciativa: duração em rodadas (0 = não aparece; 1 minuto = 10)" }), rounds,
-      el("button", { textContent: "Apagar", onclick: () => {
+    const note = el("input", { value: r.note });
+    note.oninput = () => { r.note = note.value; show(); save(); };
+    const form = el("div", { className: "form" });
+    form.append(field("Nome (igual ao do Owl para ligar)", name, true), field("Espaço de magia", slotSelect(r, renderResources), true),
+      ...(r.slot ? [] : [field("Usos máximos (0 = sem limite)", max), field("Rodadas na iniciativa", rounds), field("Quando recupera", rest, true)]),
+      field("Dado ao usar (opcional)", dice), field("Som", type), field("Notas", note, true),
+      ...(r.slot ? [field("Rodadas na iniciativa", rounds)] : []),
+      el("button", { className: "del", textContent: "Apagar", onclick: () => {
         sheet.resources = sheet.resources.filter((x) => x !== r);
         renderResources(); save();
       } }));
+    box.append(el("summary", { textContent: "Editar" }), form);
     const card = el("div", { className: "card" });
-    card.append(head, box);
+    card.append(head, ...(uses.childElementCount ? [uses] : []), box);
     return card;
   }));
 }
@@ -985,6 +1018,13 @@ function backupPanel(current, load) {
 
 function el(tag, props = {}) {
   return Object.assign(document.createElement(tag), props);
+}
+
+// campo do formulário "Editar", com o rótulo em cima
+function field(text, control, wide) {
+  const label = el("label", { textContent: text, className: wide ? "wide" : "" });
+  label.append(control);
+  return label;
 }
 
 function button(text, onclick) {
