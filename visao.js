@@ -91,13 +91,15 @@ export function iniciarVisao(OBR, isGM, buildShape, buildImage) {
       const [, plena, penumbra] = luzes[v.luz] ?? LUZES.nenhuma;
       if (escuro && v.on && plena + penumbra) quero.set(i.id, { token: i, range: Math.round(((plena + penumbra) / 1.5 + meio(i) + FOLGA) * escala * 100) / 100 });
     }
-    // O item fica no centro do token (é de lá que sai a luz); só o desenho vai para o canto
+    // O item fica no centro do token (é de lá que sai a luz); só o desenho vai para o canto,
+    // deslocado por dx/dy (em quadrados; positivo = direita / baixo)
     const padrao = { url: new URL("tocha.svg", import.meta.url).href.split("?")[0], mime: "image/svg+xml", width: 100, height: 100 };
     for (const q of quero.values()) {
       q.img = q.token.metadata[SHEET].vision.img ?? padrao;
       const dpi = Math.max(q.img.width, q.img.height) / ICONE;
       const desvio = (meio(q.token) - ICONE / 2) * dpi;
-      q.grid = { dpi, offset: { x: q.img.width / 2 - desvio, y: q.img.height / 2 - desvio } };
+      const { dx = 0, dy = 0 } = q.token.metadata[SHEET].vision;
+      q.grid = { dpi, offset: { x: q.img.width / 2 - desvio - dx * dpi, y: q.img.height / 2 - desvio - dy * dpi } };
       q.marca = `${q.img.url}|${dpi}|${q.grid.offset.x}|${q.grid.offset.y}`;
     }
     const atuais = await OBR.scene.items.getItems((i) => i.metadata[TOCHA]);
