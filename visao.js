@@ -14,6 +14,7 @@ export const LUZES = {
   magia: ["Magia Luz", 6, 6],
   lanterna: ["Lanterna coberta", 9, 9],
 };
+const FOLGA = 0.2; // quadrados a mais: o Smoke para um pouco antes do alcance gravado
 const DIA = 90, SEM_NADA = 0.75; // alcance com ambiente claro / no escuro sem luz nem visão
 
 export function alcance(v, escuro) {
@@ -41,7 +42,7 @@ export function iniciarVisao(OBR, isGM, buildShape, buildImage) {
       for (const i of items) {
         const v = i.metadata[SHEET].vision;
         if (!v.on) continue;
-        const range = Math.round((alcance(v, escuro) / 1.5 + meio(i)) * escala * 100) / 100;
+        const range = Math.round((alcance(v, escuro) / 1.5 + meio(i) + FOLGA) * escala * 100) / 100;
         if (i.metadata[SMOKE + "hasVision"] !== true || Number(i.metadata[SMOKE + "visionRange"]) !== range) novos.set(i.id, range);
       }
       if (novos.size) await OBR.scene.items.updateItems([...novos.keys()], (ds) => {
@@ -83,7 +84,7 @@ export function iniciarVisao(OBR, isGM, buildShape, buildImage) {
     for (const i of items) {
       const v = i.metadata[SHEET].vision;
       const [, plena, penumbra] = LUZES[v.luz] ?? LUZES.nenhuma;
-      if (escuro && v.on && plena) quero.set(i.id, { token: i, range: Math.round(((plena + penumbra) / 1.5 + meio(i)) * escala * 100) / 100 });
+      if (escuro && v.on && plena) quero.set(i.id, { token: i, range: Math.round(((plena + penumbra) / 1.5 + meio(i) + FOLGA) * escala * 100) / 100 });
     }
     const atuais = await OBR.scene.items.getItems((i) => i.metadata[TOCHA]);
     const apagar = [], mudar = new Map(), tem = new Set();
