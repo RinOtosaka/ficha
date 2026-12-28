@@ -22,6 +22,9 @@ export function alcance(v, escuro) {
   return Math.max(Number(v.escuro) || 0, plena + penumbra) || SEM_NADA;
 }
 
+// Metade do tamanho do token em quadrados: o alcance conta a partir da borda, não do centro
+const meio = (i) => (i.image && i.grid ? (i.image.width / i.grid.dpi) * Math.abs(i.scale.x) : 1) / 2;
+
 export function iniciarVisao(OBR, isGM, buildShape, buildImage) {
   let fila = Promise.resolve();
 
@@ -38,7 +41,7 @@ export function iniciarVisao(OBR, isGM, buildShape, buildImage) {
       for (const i of items) {
         const v = i.metadata[SHEET].vision;
         if (!v.on) continue;
-        const range = Math.round((alcance(v, escuro) / 1.5) * escala * 100) / 100;
+        const range = Math.round((alcance(v, escuro) / 1.5 + meio(i)) * escala * 100) / 100;
         if (i.metadata[SMOKE + "hasVision"] !== true || Number(i.metadata[SMOKE + "visionRange"]) !== range) novos.set(i.id, range);
       }
       if (novos.size) await OBR.scene.items.updateItems([...novos.keys()], (ds) => {
@@ -58,14 +61,14 @@ export function iniciarVisao(OBR, isGM, buildShape, buildImage) {
       const [, plena, penumbra] = LUZES[v.luz] ?? LUZES.nenhuma;
       if (!escuro || !v.on || !plena) continue;
       for (const [metros, cor] of [[plena, "#ffd75e"], [plena + penumbra, "#6fa8ff"]])
-        quero.set(`${i.id}|${metros}|${cor}|${dpi}|${i.visible}`, { i, metros, cor });
+        quero.set(`${i.id}|${metros}|${cor}|${dpi}|${i.visible}|${meio(i)}`, { i, metros, cor });
     }
     const atuais = await OBR.scene.local.getItems((l) => l.metadata[ANEL]);
     const sobra = atuais.filter((a) => !quero.has(a.metadata[ANEL])).map((a) => a.id);
     if (sobra.length) await OBR.scene.local.deleteItems(sobra);
     const feitos = new Set(atuais.map((a) => a.metadata[ANEL]));
     const criar = [...quero].filter(([k]) => !feitos.has(k)).map(([k, { i, metros, cor }]) => {
-      const d = (metros / 1.5) * dpi * 2;
+      const d = (metros / 1.5 + meio(i)) * dpi * 2;
       return buildShape().shapeType("CIRCLE").width(d).height(d).position(i.position)
         .fillOpacity(0).strokeColor(cor).strokeWidth(dpi / 25).strokeOpacity(0.8).strokeDash([dpi / 8, dpi / 8])
         .attachedTo(i.id).disableAttachmentBehavior(["SCALE", "ROTATION"]).visible(i.visible)
@@ -80,7 +83,7 @@ export function iniciarVisao(OBR, isGM, buildShape, buildImage) {
     for (const i of items) {
       const v = i.metadata[SHEET].vision;
       const [, plena, penumbra] = LUZES[v.luz] ?? LUZES.nenhuma;
-      if (escuro && v.on && plena) quero.set(i.id, { token: i, range: Math.round(((plena + penumbra) / 1.5) * escala * 100) / 100 });
+      if (escuro && v.on && plena) quero.set(i.id, { token: i, range: Math.round(((plena + penumbra) / 1.5 + meio(i)) * escala * 100) / 100 });
     }
     const atuais = await OBR.scene.items.getItems((i) => i.metadata[TOCHA]);
     const apagar = [], mudar = new Map(), tem = new Set();
