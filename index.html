@@ -159,7 +159,7 @@
     <button id="visInfo" class="gm">Mostrar o que o Smoke gravou</button>
     <pre id="visOut" style="white-space:pre-wrap;word-break:break-all;user-select:text"></pre>
   </div>
-  <small>Ficha versão 5.13.0</small>
+  <small>Ficha versão 5.14.0</small>
   <div class="row" style="margin-top:10px">
     <label><input id="hidden" type="checkbox"> Ocultar ficha</label>
     <label class="gm"><input id="tokenHide" type="checkbox"> Só o mestre vê o token</label>
@@ -1018,7 +1018,8 @@ function build(players) {
   $("rollDeath").onclick = deathSave;
   $("hidden").checked = sheet.hidden;
   $("hidden").onchange = () => { sheet.hidden = $("hidden").checked; save(); };
-  $("owner").append(new Option("Só o mestre", ""), ...players.map((p) => new Option(p.name, p.id)));
+  if (players.gms?.includes(sheet.owner)) sheet.owner = ""; // o GM escolhido pelo nome é o mesmo que "Só o mestre"
+  $("owner").append(new Option("GM (só o mestre)", ""), ...players.map((p) => new Option(p.name, p.id)));
   if (sheet.owner && !players.some((p) => p.id === sheet.owner)) $("owner").append(new Option("Jogador desconectado", sheet.owner));
   $("owner").value = sheet.owner;
   $("owner").onchange = () => { sheet.owner = $("owner").value; save(); };
@@ -1139,7 +1140,7 @@ async function buildVision() {
       warn(falta ? `Ícone salvo. Para ele aparecer, ${falta}.` : "Ícone salvo.");
     } catch (error) {
       console.error(error);
-      warn(`Não foi possível escolher a imagem (v5.13.0): ${error?.error?.message ?? error?.message ?? JSON.stringify(error)}`);
+      warn(`Não foi possível escolher a imagem (v5.14.0): ${error?.error?.message ?? error?.message ?? JSON.stringify(error)}`);
     }
   };
   $("visImgDef").onclick = () => set("img", undefined);
@@ -1234,7 +1235,8 @@ async function render() {
   }
   save = saver(item.id, sheet);
   $("sheet").append($("tpl").content.cloneNode(true));
-  build(isGM ? [self, ...players] : []);
+  const gms = [me, ...players.filter((p) => p.role === "GM").map((p) => p.id)];
+  build(isGM ? Object.assign(players.filter((p) => p.role !== "GM"), { gms }) : []);
   buildVision();
   $("tokenHide").checked = item.visible === false;
   $("tokenHide").onchange = () => { const hide = $("tokenHide").checked; toToken((i) => (i.visible = !hide)); };

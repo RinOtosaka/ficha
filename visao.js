@@ -18,6 +18,9 @@ const FOLGA = 0.2; // quadrados a mais: o Smoke para um pouco antes do alcance g
 export const MINHAS = "com.exemplo.ficha/luzes"; // tipos criados na mesa (metadado da sala)
 export const tiposDeLuz = async (OBR) => ({ ...LUZES, ...(await OBR.room.getMetadata())[MINHAS] });
 const BORDA = "2"; // suavidade da borda no Smoke ("Falloff"): 0 = linha dura, até 5
+// Dono que não é jogador nem GM: o Smoke só compartilha com todos a visão de token cujo dono é o GM.
+// Assim o GM continua vendo (ele vê tudo) e os jogadores não.
+const SO_MESTRE = "com.exemplo.ficha/so-mestre";
 const DIA = 90; // alcance com ambiente claro
 
 export function alcance(v, escuro, luzes = LUZES) {
@@ -43,24 +46,35 @@ export function iniciarVisao(OBR, isGM, _buildShape, buildImage) {
 
     // Só o mestre altera o token, para não haver dois navegadores gravando juntos
     if (isGM) {
+      // "Dono" vazio ou um mestre escolhido pelo nome: o token é do GM
+      const mestres = [OBR.player.id, ...(await OBR.party.getPlayers()).filter((p) => p.role === "GM").map((p) => p.id)];
+      const donoDe = (i) => (mestres.includes(i.metadata[SHEET]?.owner) ? "" : i.metadata[SHEET]?.owner ?? "");
+
+      // tokens do GM com visão ligada fora da ficha (sem ficha, ou sem a ficha controlar) também ficam só para o GM
+      const soltos = await OBR.scene.items.getItems((i) => i.layer === "CHARACTER" && i.metadata[SMOKE + "hasVision"] === true
+        && !i.metadata[SMOKE + "isTorch"] && !i.metadata[SHEET]?.vision?.on && !donoDe(i)
+        && (!!i.metadata[SHEET] || mestres.includes(i.createdUserId)));
+      if (soltos.length) await OBR.scene.items.updateItems(soltos.map((i) => i.id), (ds) => {
+        for (const d of ds) d.createdUserId = SO_MESTRE;
+      });
       const novos = new Map();
       for (const i of items) {
         const v = i.metadata[SHEET].vision;
         if (!v.on) continue;
         const metros = alcance(v, escuro, luzes);
-        // O Smoke mostra a todos a visão de token do mestre; a de token de jogador, só ao dono dele no Owlbear.
-        // Por isso o "Dono" da ficha vira o dono do token, e token "Só o mestre" fica sem visão.
-        const dono = i.metadata[SHEET].owner;
-        const ve = !!dono && i.visible && !v.cego; // token do mestre, oculto ou cego: sem visão
+        // token do GM ou oculto: visão só para o GM; senão, só para o jogador escolhido em "Dono"
+        const dono = donoDe(i);
+        const alvo = dono && i.visible ? dono : SO_MESTRE;
+        const ve = !v.cego;
         const range = ve ? Math.round((metros / 1.5 + meio(i) + FOLGA) * escala * 100) / 100 : 0;
-        if (i.metadata[SMOKE + "hasVision"] !== ve || Number(i.metadata[SMOKE + "visionRange"]) !== range || i.metadata[SMOKE + "visionFallOff"] !== BORDA || (dono && i.createdUserId !== dono)) novos.set(i.id, { ve, range, dono });
+        if (i.metadata[SMOKE + "hasVision"] !== ve || Number(i.metadata[SMOKE + "visionRange"]) !== range || i.metadata[SMOKE + "visionFallOff"] !== BORDA || i.createdUserId !== alvo) novos.set(i.id, { ve, range, alvo });
       }
       if (novos.size) await OBR.scene.items.updateItems([...novos.keys()], (ds) => {
         for (const d of ds) {
           d.metadata[SMOKE + "hasVision"] = novos.get(d.id).ve;
           d.metadata[SMOKE + "visionRange"] = novos.get(d.id).range;
           d.metadata[SMOKE + "visionFallOff"] = BORDA;
-          if (novos.get(d.id).dono) d.createdUserId = novos.get(d.id).dono;
+          d.createdUserId = novos.get(d.id).alvo;
         }
       });
     }
