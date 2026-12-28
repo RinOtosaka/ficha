@@ -136,7 +136,7 @@
 </section>
 <section data-pane="lore"><div id="lore" style="margin-top:10px"></div></section>
 <section data-pane="info">
-  <details class="box" id="visionBox"><summary>Visão (Smoke &amp; Spectre)</summary>
+  <div class="box" id="visionBox"><h3>Visão (Smoke &amp; Spectre)</h3>
     <label class="row"><input id="visOn" type="checkbox"> A ficha controla a visão deste token</label>
     <label class="row">Visão no escuro (m) <input id="visDark" type="number" min="0" step="1.5"></label>
     <label class="row">Luz que carrega <select id="visLight"></select></label>
@@ -144,7 +144,8 @@
     <small>Anel amarelo: luz plena. Anel azul: penumbra.</small>
     <button id="visInfo" class="gm">Mostrar o que o Smoke gravou</button>
     <pre id="visOut" style="white-space:pre-wrap;word-break:break-all;user-select:text"></pre>
-  </details>
+  </div>
+  <small>Ficha versão 5.5.1</small>
   <div class="row" style="margin-top:10px">
     <label><input id="hidden" type="checkbox"> Ocultar ficha</label>
     <label class="gm">Dono <select id="owner"></select></label>
@@ -1045,11 +1046,7 @@ function build(players) {
   update();
 }
 
-let visionOpen = false; // o painel continua aberto quando a ficha é redesenhada
 async function buildVision() {
-  const box = $("visionBox");
-  box.open = visionOpen;
-  box.ontoggle = () => (visionOpen = box.open);
   const v = { on: false, escuro: 0, luz: "nenhuma", ...sheet.vision };
   const set = (key, value) => { v[key] = value; sheet.vision = { ...v }; save(); };
   $("visLight").append(...Object.entries(LUZES).map(([id, [nome]]) => new Option(nome, id)));
