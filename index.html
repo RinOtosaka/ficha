@@ -136,6 +136,15 @@
 </section>
 <section data-pane="lore"><div id="lore" style="margin-top:10px"></div></section>
 <section data-pane="info">
+  <details class="box" id="visionBox"><summary>Visão (Smoke &amp; Spectre)</summary>
+    <label class="row"><input id="visOn" type="checkbox"> A ficha controla a visão deste token</label>
+    <label class="row">Visão no escuro (m) <input id="visDark" type="number" min="0" step="1.5"></label>
+    <label class="row">Luz que carrega <select id="visLight"></select></label>
+    <label class="row gm"><input id="visNight" type="checkbox"> Cena no escuro (vale para todos)</label>
+    <small>Anel amarelo: luz plena. Anel azul: penumbra.</small>
+    <button id="visInfo" class="gm">Mostrar o que o Smoke gravou</button>
+    <pre id="visOut" style="white-space:pre-wrap;word-break:break-all;user-select:text"></pre>
+  </details>
   <div class="row" style="margin-top:10px">
     <label><input id="hidden" type="checkbox"> Ocultar ficha</label>
     <label class="gm">Dono <select id="owner"></select></label>
@@ -147,6 +156,7 @@
 // o ?t= impede que o navegador use uma cópia antiga do sons.js
 const { SONS, volume } = await import(`./sons.js?t=${Date.now()}`);
 import OBR from "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk@3.1.0/+esm";
+const { LUZES, AMBIENTE } = await import(`./visao.js?t=${Date.now()}`);
 
 const ABILITIES = { for: "Força", des: "Destreza", con: "Constituição", int: "Inteligência", sab: "Sabedoria", car: "Carisma" };
 const SKILLS = [["Acrobacia","des"],["Adestrar Animais","sab"],["Arcanismo","int"],["Atletismo","for"],["Atuação","car"],["Enganação","car"],["Furtividade","des"],["História","int"],["Intimidação","car"],["Intuição","sab"],["Investigação","int"],["Medicina","sab"],["Natureza","int"],["Percepção","sab"],["Persuasão","car"],["Prestidigitação","des"],["Religião","int"],["Sobrevivência","sab"]];
@@ -799,6 +809,7 @@ function normalize(raw) {
   data.casting = { ability: ["int", "sab", "car"].includes(c.ability) ? c.ability : "", dc: number(c.dc, 0), atk: number(c.atk, 0), note: text(c.note) };
   data.inspiration = raw.inspiration === true;
   data.hptemp = Math.max(0, number(raw.hptemp, 0));
+  if (isObject(raw.vision)) data.vision = { on: raw.vision.on === true, escuro: Math.max(0, number(raw.vision.escuro, 0)), luz: text(raw.vision.luz) || "nenhuma" };
   data.lore = Object.fromEntries(LORE.flatMap(([, fields]) => fields).map(([key]) => [key, text(raw.lore?.[key]).slice(0, 4000)]));
   if (typeof raw.caster === "boolean") data.caster = raw.caster;
   const marks = (v) => Math.min(3, Math.max(0, Math.trunc(number(v, 0))));
@@ -1034,6 +1045,31 @@ function build(players) {
   update();
 }
 
+let visionOpen = false; // o painel continua aberto quando a ficha é redesenhada
+async function buildVision() {
+  const box = $("visionBox");
+  box.open = visionOpen;
+  box.ontoggle = () => (visionOpen = box.open);
+  const v = { on: false, escuro: 0, luz: "nenhuma", ...sheet.vision };
+  const set = (key, value) => { v[key] = value; sheet.vision = { ...v }; save(); };
+  $("visLight").append(...Object.entries(LUZES).map(([id, [nome]]) => new Option(nome, id)));
+  $("visOn").checked = v.on;
+  $("visDark").value = v.escuro;
+  $("visLight").value = v.luz;
+  $("visOn").onchange = () => set("on", $("visOn").checked);
+  $("visDark").onchange = () => set("escuro", Math.max(0, Number($("visDark").value) || 0));
+  $("visLight").onchange = () => set("luz", $("visLight").value);
+  const night = $("visNight"), info = $("visInfo"), out = $("visOut");
+  if (!night) return;
+  night.onchange = () => OBR.scene.setMetadata({ [AMBIENTE]: night.checked ? "escuro" : "claro" });
+  info.onclick = async () => {
+    const [item] = await OBR.scene.items.getItems([tokenId]);
+    const found = Object.entries(item?.metadata ?? {}).filter(([k]) => k.startsWith("com.battle-system.smoke/"));
+    out.textContent = found.map(([k, value]) => `${k.split("/")[1]} = ${JSON.stringify(value)}`).join("\n") || "Nada gravado neste token.";
+  };
+  night.checked = (await OBR.scene.getMetadata())[AMBIENTE] === "escuro";
+}
+
 function showLog() {
   let log = [];
   try { log = JSON.parse(localStorage.getItem("ficha-log") ?? "[]"); } catch {}
@@ -1092,6 +1128,7 @@ async function render() {
   save = saver(item.id, sheet);
   $("sheet").append($("tpl").content.cloneNode(true));
   build(isGM ? [self, ...players] : []);
+  buildVision();
   $("ac").parentElement.querySelector("small").textContent = ac ? "CA · OWL" : "CA"; // mostra se há um tracker ligado
   $("hp").parentElement.querySelector("small").textContent = bar ? "HP · OWL" : "HP";
   const current = sheet, saveCurrent = save;
