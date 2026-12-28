@@ -142,8 +142,6 @@
     <label class="row">Luz que carrega <select id="visLight"></select></label>
     <label class="row gm"><input id="visNight" type="checkbox"> Cena no escuro (vale para todos)</label>
     <div class="row">Ícone da luz <button id="visImg">Escolher imagem</button><button id="visImgDef">Chama padrão</button></div>
-    <div class="row"><input id="visImgUrl" placeholder="ou nome/endereço da imagem"><button id="visImgUrlOk">Usar</button></div>
-    <small id="visImgMsg"></small>
     <details id="luzBox"><summary>Criar ou apagar tipos de luz</summary>
       <label class="row">Nome <input id="luzNome" maxlength="30"></label>
       <label class="row">Luz plena (m) <input id="luzPlena" type="number" min="0" step="1.5"></label>
@@ -1093,35 +1091,35 @@ async function buildVision() {
   $("visOn").onchange = () => set("on", $("visOn").checked);
   $("visDark").onchange = () => set("escuro", Math.max(0, Number($("visDark").value) || 0));
   select.onchange = () => { set("luz", select.value); apagar.disabled = Boolean(LUZES[select.value]); };
-  const status = $("visImgMsg");
-  // usa a sheet e o save deste momento: o token pode mudar enquanto a imagem carrega
-  const data = sheet, persist = save;
-  const usar = ({ url, mime, width, height }) => {
-    v.img = { url, mime, width, height };
-    data.vision = { ...v };
-    persist();
-    status.textContent = "Imagem salva.";
-  };
   $("visImg").onclick = async () => {
-    status.textContent = "Abrindo a biblioteca…";
+    const id = tokenId; // a seleção pode mudar enquanto a biblioteca está aberta
+    warn("Abrindo a biblioteca de imagens…");
     try {
-      const [escolha] = (await OBR.assets.downloadImages()) ?? [];
-      if (escolha) usar(escolha.image);
-      else status.textContent = "Nenhuma imagem escolhida.";
+      const [escolha] = (await OBR.assets.downloadImages(false, "", "PROP")) ?? [];
+      if (!escolha) return warn("Nenhuma imagem escolhida.");
+      const { url, mime, width, height } = escolha.image;
+      const img = { url, mime, width, height };
+      v.img = img;
+      let visao;
+      // grava só a visão, sobre o que está no token agora (não sobre a ficha de quando o botão foi clicado)
+      await OBR.scene.items.updateItems([id], (items) => {
+        for (const item of items) {
+          visao = { ...v, ...item.metadata[KEY].vision, img };
+          item.metadata[KEY] = { ...item.metadata[KEY], vision: { ...visao } };
+        }
+      });
+      if (!visao) return warn("O token não foi encontrado.");
+      if (id === tokenId) sheet.vision = visao;
+      const [, plena, penumbra] = (await tiposDeLuz(OBR))[visao.luz] ?? LUZES.nenhuma;
+      const falta = !visao.on ? "marque \"A ficha controla a visão deste token\""
+        : !(plena + penumbra) ? "escolha um tipo em \"Luz que carrega\""
+        : (await OBR.scene.getMetadata())[AMBIENTE] !== "escuro" ? "o mestre precisa marcar \"Cena no escuro\""
+        : "";
+      warn(falta ? `Ícone salvo. Para ele aparecer, ${falta}.` : "Ícone salvo.");
     } catch (error) {
       console.error(error);
-      status.textContent = `A biblioteca não abriu: ${error?.error?.message ?? error?.message ?? JSON.stringify(error)}`;
+      warn(`Não foi possível escolher a imagem: ${error?.error?.message ?? error?.message ?? JSON.stringify(error)}`);
     }
-  };
-  $("visImgUrlOk").onclick = () => {
-    const texto = $("visImgUrl").value.trim();
-    if (!texto) return;
-    const url = new URL(texto, location.href).href; // aceita endereço completo ou arquivo do repositório
-    const tipo = url.split("?")[0].split(".").pop().toLowerCase();
-    const img = new Image();
-    img.onload = () => usar({ url, mime: { svg: "image/svg+xml", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", gif: "image/gif" }[tipo] ?? "image/png", width: img.naturalWidth || 100, height: img.naturalHeight || 100 });
-    img.onerror = () => (status.textContent = "Não consegui abrir essa imagem.");
-    img.src = url;
   };
   $("visImgDef").onclick = () => set("img", undefined);
   const night = $("visNight"), info = $("visInfo"), out = $("visOut");

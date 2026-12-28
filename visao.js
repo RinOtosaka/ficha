@@ -65,9 +65,9 @@ export function iniciarVisao(OBR, isGM, buildShape, buildImage) {
     for (const i of items) {
       const v = i.metadata[SHEET].vision;
       const [, plena, penumbra] = luzes[v.luz] ?? LUZES.nenhuma;
-      if (!escuro || !v.on || !plena) continue;
+      if (!escuro || !v.on || !(plena + penumbra)) continue;
       for (const [metros, cor] of [[plena, "#ffd75e"], [plena + penumbra, "#6fa8ff"]])
-        quero.set(`${i.id}|${metros}|${cor}|${dpi}|${i.visible}|${meio(i)}`, { i, metros, cor });
+        if (metros) quero.set(`${i.id}|${metros}|${cor}|${dpi}|${i.visible}|${meio(i)}`, { i, metros, cor });
     }
     const atuais = await OBR.scene.local.getItems((l) => l.metadata[ANEL]);
     const sobra = atuais.filter((a) => !quero.has(a.metadata[ANEL])).map((a) => a.id);
@@ -89,7 +89,7 @@ export function iniciarVisao(OBR, isGM, buildShape, buildImage) {
     for (const i of items) {
       const v = i.metadata[SHEET].vision;
       const [, plena, penumbra] = luzes[v.luz] ?? LUZES.nenhuma;
-      if (escuro && v.on && plena) quero.set(i.id, { token: i, range: Math.round(((plena + penumbra) / 1.5 + meio(i) + FOLGA) * escala * 100) / 100 });
+      if (escuro && v.on && plena + penumbra) quero.set(i.id, { token: i, range: Math.round(((plena + penumbra) / 1.5 + meio(i) + FOLGA) * escala * 100) / 100 });
     }
     // O item fica no centro do token (é de lá que sai a luz); só o desenho vai para o canto
     const padrao = { url: new URL("tocha.svg", import.meta.url).href.split("?")[0], mime: "image/svg+xml", width: 100, height: 100 };
