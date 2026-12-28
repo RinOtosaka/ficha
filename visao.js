@@ -1,9 +1,7 @@
-import { buildEffect } from "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk@3.1.0/+esm";
-// Visão pela ficha: grava o alcance nos campos do Smoke & Spectre e desenha as áreas de luz.
+// Visão pela ficha: grava o alcance nos campos do Smoke & Spectre e suaviza a borda da visão.
 export const SHEET = "com.exemplo.ficha/sheet";
 export const AMBIENTE = "com.exemplo.ficha/ambiente"; // metadado da cena: "claro" ou "escuro"
 const SMOKE = "com.battle-system.smoke/";
-const ANEL = "com.exemplo.ficha/anel";
 const TOCHA = "com.exemplo.ficha/tocha"; // objeto de luz preso ao token, visto por todos
 
 // [nome, luz plena, penumbra ALÉM da plena, ângulo do cone], em metros (PHB 2014) e graus (sem ângulo = 360)
@@ -19,31 +17,8 @@ const ICONE = 0.4; // tamanho padrão do ícone da luz, em quadrados
 const FOLGA = 0.2; // quadrados a mais: o Smoke para um pouco antes do alcance gravado
 export const MINHAS = "com.exemplo.ficha/luzes"; // tipos criados na mesa (metadado da sala)
 export const tiposDeLuz = async (OBR) => ({ ...LUZES, ...(await OBR.room.getMetadata())[MINHAS] });
+const BORDA = "2"; // suavidade da borda no Smoke ("Falloff"): 0 = linha dura, até 5
 const DIA = 90; // alcance com ambiente claro
-
-// Sombra única para todas as luzes: em cada ponto vale a luz mais forte, para a borda escura
-// de um token não apagar a claridade de outro. Sai preto pré-multiplicado (só a opacidade).
-function sombra(circulos) {
-  const x = Math.min(...circulos.map((c) => c.x - c.raio)), y = Math.min(...circulos.map((c) => c.y - c.raio));
-  const width = Math.max(...circulos.map((c) => c.x + c.raio)) - x, height = Math.max(...circulos.map((c) => c.y + c.raio)) - y;
-  const n = (v) => v.toFixed(3);
-  const sksl = `
-float escuro(vec2 p, vec2 centro, float raio, float plena) {
-  float r = distance(p, centro) / raio;
-  if (r > 1.0) return 2.0;
-  float perto = min(r / max(plena, 0.001), 1.0);
-  float leve = plena > 0.0 ? 0.2 : 0.0;
-  return r < plena ? leve * perto * perto : mix(leve, 0.85, pow((r - plena) / max(1.0 - plena, 0.001), 1.4));
-}
-half4 main(float2 coord) {
-  float a = 2.0;
-${circulos.map((c) => `  a = min(a, escuro(coord, vec2(${n(c.x - x)}, ${n(c.y - y)}), ${n(c.raio)}, ${n(c.plena)}));`).join("\n")}
-  if (a > 1.0) a = 0.0;
-  return half4(0.0, 0.0, 0.0, a);
-}
-`;
-  return { x, y, width, height, sksl };
-}
 
 export function alcance(v, escuro, luzes = LUZES) {
   if (!escuro) return DIA;
@@ -63,7 +38,6 @@ export function iniciarVisao(OBR, isGM, _buildShape, buildImage) {
     const items = await OBR.scene.items.getItems((i) => i.metadata[SHEET]?.vision);
     const escuro = (await OBR.scene.getMetadata())[AMBIENTE] === "escuro";
     const escala = (await OBR.scene.grid.getScale()).parsed.multiplier; // 1 quadrado = 1,5 m
-    const dpi = await OBR.scene.grid.getDpi();
 
     const luzes = await tiposDeLuz(OBR);
 
@@ -76,40 +50,18 @@ export function iniciarVisao(OBR, isGM, _buildShape, buildImage) {
         const metros = alcance(v, escuro, luzes);
         const ve = i.visible && metros > 0; // token oculto, ou no escuro sem alcance: sem visão
         const range = ve ? Math.round((metros / 1.5 + meio(i) + FOLGA) * escala * 100) / 100 : 0;
-        if (i.metadata[SMOKE + "hasVision"] !== ve || Number(i.metadata[SMOKE + "visionRange"]) !== range) novos.set(i.id, { ve, range });
+        if (i.metadata[SMOKE + "hasVision"] !== ve || Number(i.metadata[SMOKE + "visionRange"]) !== range || i.metadata[SMOKE + "visionFallOff"] !== BORDA) novos.set(i.id, { ve, range });
       }
       if (novos.size) await OBR.scene.items.updateItems([...novos.keys()], (ds) => {
         for (const d of ds) {
           d.metadata[SMOKE + "hasVision"] = novos.get(d.id).ve;
           d.metadata[SMOKE + "visionRange"] = novos.get(d.id).range;
+          d.metadata[SMOKE + "visionFallOff"] = BORDA;
         }
       });
     }
 
     if (isGM) await tochas(items, escuro, escala, luzes);
-
-    // Sombra local. A luz carregada todos veem; a visão no escuro, só o dono do token e o mestre
-    const circulos = [];
-    for (const i of items) {
-      const { vision: v, owner } = i.metadata[SHEET];
-      if (!escuro || !v.on || (!isGM && !i.visible)) continue;
-      const [, plena, penumbra, angulo = 360] = luzes[v.luz] ?? LUZES.nenhuma;
-      const luz = angulo < 360 ? 0 : plena + penumbra; // cones não entram no degradê
-      const noEscuro = isGM || owner === OBR.player.id ? Number(v.escuro) || 0 : 0;
-      const metros = Math.max(luz, noEscuro);
-      if (!metros) continue;
-      const q = metros / 1.5 + meio(i);
-      circulos.push({ x: i.position.x, y: i.position.y, raio: q * dpi, plena: luz && plena ? (plena / 1.5 + meio(i)) / q : 0 });
-    }
-    const area = circulos.length ? sombra(circulos) : null;
-    const marca = area && `sombra|${area.x}|${area.y}|${area.sksl}`;
-    const atuais = await OBR.scene.local.getItems((l) => l.metadata[ANEL]);
-    const sobra = atuais.filter((a) => a.metadata[ANEL] !== marca).map((a) => a.id);
-    if (sobra.length) await OBR.scene.local.deleteItems(sobra);
-    if (area && sobra.length === atuais.length) await OBR.scene.local.addItems([
-      buildEffect().effectType("STANDALONE").width(area.width).height(area.height).sksl(area.sksl)
-        .position({ x: area.x, y: area.y }).layer("DRAWING").locked(true).disableHit(true)
-        .metadata({ [ANEL]: marca }).build()]);
 
     // o token pode ter se movido enquanto as luzes eram geradas
     if (isGM) await alinhar(OBR.scene.items, TOCHA);
@@ -153,7 +105,7 @@ export function iniciarVisao(OBR, isGM, _buildShape, buildImage) {
       const x = desvio + dx * dpi, y = desvio + dy * dpi;
       const c = Math.cos((dir * Math.PI) / 180), s = Math.sin((dir * Math.PI) / 180);
       q.grid = { dpi, offset: { x: q.img.width / 2 - (x * c + y * s), y: q.img.height / 2 - (y * c - x * s) } };
-      q.marca = `fundo|${q.angulo}|${dir}|${q.img.url}|${dpi}|${q.grid.offset.x}|${q.grid.offset.y}`;
+      q.marca = `fundo|${BORDA}|${q.angulo}|${dir}|${q.img.url}|${dpi}|${q.grid.offset.x}|${q.grid.offset.y}`;
     }
     const atuais = await OBR.scene.items.getItems((i) => i.metadata[TOCHA]);
     const apagar = [], mudar = new Map(), tem = new Set();
@@ -180,7 +132,7 @@ export function iniciarVisao(OBR, isGM, _buildShape, buildImage) {
         .zIndex(1).disableAutoZIndex(true)
         .metadata({
           [TOCHA]: marca, [SMOKE + "hasVision"]: true, [SMOKE + "isTorch"]: true, [SMOKE + "visionRange"]: range,
-          [SMOKE + "visionSourceRange"]: "0", [SMOKE + "visionFallOff"]: "0", [SMOKE + "visionInAngle"]: String(angulo),
+          [SMOKE + "visionSourceRange"]: "0", [SMOKE + "visionFallOff"]: BORDA, [SMOKE + "visionInAngle"]: String(angulo),
           [SMOKE + "visionOutAngle"]: String(angulo), [SMOKE + "visionDark"]: "0",
         })
         .build());
