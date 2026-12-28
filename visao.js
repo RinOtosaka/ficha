@@ -21,19 +21,29 @@ export const MINHAS = "com.exemplo.ficha/luzes"; // tipos criados na mesa (metad
 export const tiposDeLuz = async (OBR) => ({ ...LUZES, ...(await OBR.room.getMetadata())[MINHAS] });
 const DIA = 90; // alcance com ambiente claro
 
-// "plena" = fração do raio com luz plena. A cor sai pré-multiplicada pela opacidade.
-const DEGRADE = `
-uniform vec2 size;
-uniform float plena;
-
+// Sombra única para todas as luzes: em cada ponto vale a luz mais forte, para a borda escura
+// de um token não apagar a claridade de outro. Sai preto pré-multiplicado (só a opacidade).
+function sombra(circulos) {
+  const x = Math.min(...circulos.map((c) => c.x - c.raio)), y = Math.min(...circulos.map((c) => c.y - c.raio));
+  const width = Math.max(...circulos.map((c) => c.x + c.raio)) - x, height = Math.max(...circulos.map((c) => c.y + c.raio)) - y;
+  const n = (v) => v.toFixed(3);
+  const sksl = `
+float escuro(vec2 p, vec2 centro, float raio, float plena) {
+  float r = distance(p, centro) / raio;
+  if (r > 1.0) return 2.0;
+  float perto = min(r / max(plena, 0.001), 1.0);
+  float leve = plena > 0.0 ? 0.2 : 0.0;
+  return r < plena ? leve * perto * perto : mix(leve, 0.85, pow((r - plena) / max(1.0 - plena, 0.001), 1.4));
+}
 half4 main(float2 coord) {
-  float r = length(coord - size * 0.5) / (size.x * 0.5);
-  float borda = max(plena, 0.01);
-  float a = r < borda ? mix(0.32, 0.18, smoothstep(0.0, borda, r)) : 0.18 * (1.0 - smoothstep(borda, 1.0, r));
-  vec3 cor = mix(vec3(1.0, 0.82, 0.42), vec3(0.45, 0.62, 1.0), smoothstep(borda * 0.7, 1.0, r));
-  return half4(cor * a, a);
+  float a = 2.0;
+${circulos.map((c) => `  a = min(a, escuro(coord, vec2(${n(c.x - x)}, ${n(c.y - y)}), ${n(c.raio)}, ${n(c.plena)}));`).join("\n")}
+  if (a > 1.0) a = 0.0;
+  return half4(0.0, 0.0, 0.0, a);
 }
 `;
+  return { x, y, width, height, sksl };
+}
 
 export function alcance(v, escuro, luzes = LUZES) {
   if (!escuro) return DIA;
@@ -78,33 +88,34 @@ export function iniciarVisao(OBR, isGM, _buildShape, buildImage) {
 
     if (isGM) await tochas(items, escuro, escala, luzes);
 
-    // Áreas de luz locais (o mestre vê também as dos tokens ocultos): degradê quente na luz plena, azulado sumindo na penumbra
-    const quero = new Map();
+    // Sombra local. A luz carregada todos veem; a visão no escuro, só o dono do token e o mestre
+    const circulos = [];
     for (const i of items) {
-      const v = i.metadata[SHEET].vision;
+      const { vision: v, owner } = i.metadata[SHEET];
+      if (!escuro || !v.on || (!isGM && !i.visible)) continue;
       const [, plena, penumbra, angulo = 360] = luzes[v.luz] ?? LUZES.nenhuma;
-      if (!escuro || !v.on || (!isGM && !i.visible) || !(plena + penumbra) || angulo < 360) continue; // só luz em círculo
-      const raio = (plena + penumbra) / 1.5 + meio(i); // em quadrados
-      const d = raio * dpi * 2, p = (plena / 1.5 + meio(i)) / raio;
-      quero.set(`degrade|${i.id}|${d}|${p}`, { i, d, p });
+      const luz = angulo < 360 ? 0 : plena + penumbra; // cones não entram no degradê
+      const noEscuro = isGM || owner === OBR.player.id ? Number(v.escuro) || 0 : 0;
+      const metros = Math.max(luz, noEscuro);
+      if (!metros) continue;
+      const q = metros / 1.5 + meio(i);
+      circulos.push({ x: i.position.x, y: i.position.y, raio: q * dpi, plena: luz && plena ? (plena / 1.5 + meio(i)) / q : 0 });
     }
+    const area = circulos.length ? sombra(circulos) : null;
+    const marca = area && `sombra|${area.x}|${area.y}|${area.sksl}`;
     const atuais = await OBR.scene.local.getItems((l) => l.metadata[ANEL]);
-    const sobra = atuais.filter((a) => !quero.has(a.metadata[ANEL])).map((a) => a.id);
+    const sobra = atuais.filter((a) => a.metadata[ANEL] !== marca).map((a) => a.id);
     if (sobra.length) await OBR.scene.local.deleteItems(sobra);
-    const feitos = new Set(atuais.map((a) => a.metadata[ANEL]));
-    const criar = [...quero].filter(([k]) => !feitos.has(k)).map(([k, { i, d, p }]) =>
-      buildEffect().effectType("STANDALONE").width(d).height(d).sksl(DEGRADE).uniforms([{ name: "plena", value: p }])
-        .position({ x: i.position.x - d / 2, y: i.position.y - d / 2 }) // o efeito nasce pelo canto
-        .attachedTo(i.id).disableAttachmentBehavior(["SCALE", "ROTATION"])
-        .layer("DRAWING").locked(true).disableHit(true).metadata({ [ANEL]: k }).build());
-    if (criar.length) await OBR.scene.local.addItems(criar);
+    if (area && sobra.length === atuais.length) await OBR.scene.local.addItems([
+      buildEffect().effectType("STANDALONE").width(area.width).height(area.height).sksl(area.sksl)
+        .position({ x: area.x, y: area.y }).layer("DRAWING").locked(true).disableHit(true)
+        .metadata({ [ANEL]: marca }).build()]);
 
     // o token pode ter se movido enquanto as luzes eram geradas
     if (isGM) await alinhar(OBR.scene.items, TOCHA);
-    await alinhar(OBR.scene.local, ANEL);
   }
 
-  // Leva ícones e anéis que ficaram para trás de volta ao centro do token
+  // Leva ícones que ficaram para trás de volta ao centro do token
   async function alinhar(api, chave) {
     const presos = await api.getItems((i) => i.metadata[chave]);
     if (!presos.length) return;
@@ -112,14 +123,10 @@ export function iniciarVisao(OBR, isGM, _buildShape, buildImage) {
     const pos = new Map((await OBR.scene.items.getItems((i) => ids.has(i.id))).map((i) => [i.id, i.position]));
     const fora = presos.filter((p) => {
       const alvo = pos.get(p.attachedTo);
-      const meia = p.type === "EFFECT" ? p.width / 2 : 0;
-      return alvo && Math.hypot(alvo.x - meia - p.position.x, alvo.y - meia - p.position.y) > 0.5;
+      return alvo && Math.hypot(alvo.x - p.position.x, alvo.y - p.position.y) > 0.5;
     });
     if (fora.length) await api.updateItems(fora.map((p) => p.id), (ds) => {
-      for (const d of ds) {
-        const meia = d.type === "EFFECT" ? d.width / 2 : 0, alvo = pos.get(d.attachedTo);
-        d.position = { x: alvo.x - meia, y: alvo.y - meia };
-      }
+      for (const d of ds) d.position = { ...pos.get(d.attachedTo) };
     });
   }
 
