@@ -152,7 +152,7 @@
     <button id="visInfo" class="gm">Mostrar o que o Smoke gravou</button>
     <pre id="visOut" style="white-space:pre-wrap;word-break:break-all;user-select:text"></pre>
   </div>
-  <small>Ficha versão 5.6.1</small>
+  <small>Ficha versão 5.6.2</small>
   <div class="row" style="margin-top:10px">
     <label><input id="hidden" type="checkbox"> Ocultar ficha</label>
     <label class="gm">Dono <select id="owner"></select></label>
@@ -1095,7 +1095,7 @@ async function buildVision() {
     const id = tokenId; // a seleção pode mudar enquanto a biblioteca está aberta
     warn("Abrindo a biblioteca de imagens…");
     try {
-      const [escolha] = (await OBR.assets.downloadImages(false, "", "PROP")) ?? [];
+      const [escolha] = (await OBR.assets.downloadImages(false, undefined, "PROP")) ?? [];
       if (!escolha) return warn("Nenhuma imagem escolhida.");
       const { url, mime, width, height } = escolha.image;
       const img = { url, mime, width, height };
