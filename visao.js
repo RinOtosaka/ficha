@@ -24,7 +24,7 @@ export function alcance(v, escuro, luzes = LUZES) {
   if (!escuro) return DIA;
   const [, plena, penumbra, angulo = 360] = luzes[v.luz] ?? LUZES.nenhuma;
   // o cone vem só da tocha: se o token também enxergasse esse alcance, veria em círculo
-  return Math.max(Number(v.escuro) || 0, angulo < 360 ? 0 : plena + penumbra); // 0 = sem visão
+  return Math.max(Number(v.escuro) || 0, angulo < 360 ? 0 : plena + penumbra); // 0 = só o próprio quadrado
 }
 
 // Metade do tamanho do token em quadrados: o alcance conta a partir da borda, não do centro
@@ -48,15 +48,16 @@ export function iniciarVisao(OBR, isGM, _buildShape, buildImage) {
         const v = i.metadata[SHEET].vision;
         if (!v.on) continue;
         const metros = alcance(v, escuro, luzes);
-        const ve = i.visible && metros > 0; // token oculto, ou no escuro sem alcance: sem visão
+        const ve = i.visible && !v.cego; // token oculto ou cego: sem visão
+        const borda = metros > 0 ? BORDA : "0"; // só o quadrado: sem desfoque, para não sumir
         const range = ve ? Math.round((metros / 1.5 + meio(i) + FOLGA) * escala * 100) / 100 : 0;
-        if (i.metadata[SMOKE + "hasVision"] !== ve || Number(i.metadata[SMOKE + "visionRange"]) !== range || i.metadata[SMOKE + "visionFallOff"] !== BORDA) novos.set(i.id, { ve, range });
+        if (i.metadata[SMOKE + "hasVision"] !== ve || Number(i.metadata[SMOKE + "visionRange"]) !== range || i.metadata[SMOKE + "visionFallOff"] !== borda) novos.set(i.id, { ve, range, borda });
       }
       if (novos.size) await OBR.scene.items.updateItems([...novos.keys()], (ds) => {
         for (const d of ds) {
           d.metadata[SMOKE + "hasVision"] = novos.get(d.id).ve;
           d.metadata[SMOKE + "visionRange"] = novos.get(d.id).range;
-          d.metadata[SMOKE + "visionFallOff"] = BORDA;
+          d.metadata[SMOKE + "visionFallOff"] = novos.get(d.id).borda;
         }
       });
     }
