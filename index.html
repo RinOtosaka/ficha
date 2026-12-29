@@ -1,129 +1,856 @@
+
+Gemini
+Nova conversa
+Biblioteca
+Imagens
+Programado
+Estudantes
+
+Mais
+Novo notebook
+Assistência em Programação
+Conversa com o Gemini
+Você mexe com código?
+
+Sim, mexo bastante com código! Posso ajudar em várias frentes do dia a dia de quem programa ou está aprendendo:
+
+Escrever e estruturar: funções, scripts, APIs, componentes de UI, consultas SQL, automações e arquivos de configuração.
+
+Depurar e revisar: caçar bugs, entender stack traces, melhorar legibilidade, refatorar e apontar gargalos de desempenho ou segurança.
+
+Arquitetura e decisões: desenhar fluxos, comparar bibliotecas/frameworks, modelar dados e planejar testes.
+
+Explicar e traduzir: destrinchar trechos difíceis, converter código entre linguagens ou montar documentação.
+
+Linguagens comuns como Python, JavaScript/TypeScript, SQL, HTML/CSS, Go, Rust, Java, C/C++, C#, PHP e Shell costumam fluir bem.
+
+Qual é o limite prático? Eu não executo seu ambiente local diretamente nem acesso seu repositório sozinho — então, se você colar o trecho, o erro ou o contexto do projeto, a gente resolve por aqui.
+
+O que você está construindo ou tentando destravar agora?
+
+HUD que estou querendo fazer para minha extensão de Owlbear Rodeo. A atual é esse roxa. Estou com dificuldade de colocar tudo nessa planejada porque a minha atual tem mais coisas.
+
+O layout novo (dourado/escuro) está muito bonito e tem uma hierarquia visual bem melhor, mas o motivo de parecer apertado é simples: a versão roxa atual tenta mostrar tudo ao mesmo tempo no topo, enquanto o design novo usa um orb central grande que consome quase 40% da altura da janela.   
+image_74f950.png
++ 2
+
+Para manter a estética limpa do novo HUD sem perder nenhuma função do atual, você precisa aplicar divulgação progressiva (esconder o que não é usado a cada segundo e deixar visível apenas o que importa no turno) e unificar controles.
+
+Aqui está o mapeamento exato de onde encaixar cada item que está faltando no layout novo:
+
+1. Onde colocar os itens que sumiram do topo
+Na versão roxa, você tem: Prof., Perc. Passiva, Iniciativa, Vantagem/Desvantagem, Inspiração e Rolagem Secreta. No layout novo, o topo só tem HP, CA e CD.   
+image_74a6a2.png
++ 1
+
+Iniciativa, Proficiência e Percepção Passiva:
+
+Iniciativa: Não precisa ficar fixa no topo. Coloque-a como um botão compacto logo acima dos ataques (junto com o filtro de vantagem) ou como o primeiro item fixo dentro da aba Combate / Testes.   
+image_74f950.png
++ 1
+
+Prof. e Perc. Passiva: São números de consulta rápida que raramente mudam no meio de um turno. Eles cabem perfeitamente em uma linha discreta logo abaixo do nome/nível (Nível 5 · Prof +3 · Perc 14) ou na aba Testes.   
+image_74f950.png
++ 1
+
+Vantagem / Normal / Desvantagem:
+
+Transforme o seletor largo de 3 abas em um botão ciclíco único ou uma barra compacta logo acima dos cards de ataque ([Normal ▾] ou três ícones pequenos [-] [●] [+]). Como isso só afeta rolagens, faz mais sentido ficar colado na lista de ataques do que lá no topo junto com o HP.   
+image_74f950.png
++ 1
+
+Inspiração e Rolagem Secreta:
+
+Em vez de checkboxes com texto longo, use ícones de toggle no cabeçalho ao lado do nome Elandra (ex: uma estrela/dado dourado para Inspiração e um ícone de olho cortado para Rolagem Secreta). Economiza uma linha inteira.   
+image_74f950.png
++ 1
+
+2. Ajustando o Orb de HP para ganhar espaço vertical
+O círculo de HP no layout novo é o maior vilão do espaço. Em extensões do Owlbear Rodeo (que rodam em popovers ou painéis laterais estreitos), altura é ouro:
+
+Reduza o diâmetro do círculo em uns 20–25%.
+
+Integre os botões de Dano/Cura: Em vez de uma barra inteira abaixo do círculo para [Dano] [ 5 ] [Cura], você pode deixar o campo numérico pequeno logo abaixo do orb e os botões - e + nas laterais do próprio círculo, ou manter a barra bem mais fina (28px de altura).
+
+
+image_74f950.png
+3. Reorganizando a área de Ações e Rodapé
+Na versão roxa, você tem o botão Anunciar, o accordion Editar, o botão + Adicionar, o campo Outros dados e o Log de últimas rolagens.   
+image_74a6a2.png
+
+Botão "Anunciar" e "Editar" nos cards: No layout novo (Raio de Fogo e Bola de Fogo), você já tem os botões de ação dentro do card. Coloque um ícone discreto de megafone/balão (Anunciar) e um lápis (Editar) no canto superior direito de cada card, na mesma linha do título da magia/arma.   
+image_74f950.png
++ 1
+
+"+ Adicionar" e "Outros dados":
+
+O botão + Adicionar pode virar um pequeno + no título da seção ou um card tracejado compacto no final da lista.   
+image_74f950.png
++ 1
+
+O campo Outros dados (ex.: 1d8+3) pode virar um ícone de dado flutuante ou uma barrinha fixa fina logo acima da navegação inferior (Combate | Recursos | Testes | Lore | Ajustes), mantendo o acesso rápido sem ocupar um bloco inteiro.   
+image_74f950.png
++ 1
+
+Últimas rolagens (Log):
+
+Como o Owlbear Rodeo já tem o espaço limitado, transforme o log em uma barra colapsável de 1 linha presa no rodapé (mostrando apenas a última rolagem, ex: Raio de Fogo: 18 (acerto)) que expande para cima quando clicada.   
+image_74f950.png
++ 1
+
+Resumo da estrutura vertical sugerida (de cima para baixo)
+Header (1 linha): Elandra + Ícones toggle [★ Inspiração] [👁 Rolagem Secreta] + Nível 5.   
+image_74f950.png
++ 1
+
+Sub-header discreto (1 linha): Prof +3 · Perc 14 · Init +2 (clicável para rolar iniciativa).   
+image_74f950.png
++ 1
+
+Bloco Vital (compacto): [ CA 15 ] — ( Orb HP 27/38 +5 ) — [ CD 15 ] + barra fina [Dano] [5] [Cura].   
+image_74f950.png
+
+Slots de Magia (1 linha): I ●●●○   II ●●●   III ●●○.   
+image_74f950.png
+
+Barra de Controle de Rolagem (1 linha): Seletor [Normal | Vant | Desv] + botão + Novo.   
+image_74f950.png
++ 1
+
+Área com Scroll (Cards): Lista de armas e magias (com ícones de Anunciar/Editar no canto do card).   
+image_74f950.png
++ 1
+
+Rodapé Fixo: Input rápido de dados (1d8+3) + Última rolagem colapsável + Menu de abas (Combate, Recursos, Testes, Lore, Ajustes).   
+image_74f950.png
++ 1
+
+Se você estiver fazendo isso em React/HTML+CSS (padrão das extensões do OBR), posso te ajudar a montar o grid ou o CSS desse cabeçalho compacto para caber perfeitamente na largura padrão do popover do Owlbear. Você já tem o código dessa interface nova ou está no Figma/imagem conceitual?
+
+Você consegue gerar uma nova imagem de protótipo?
+
+Aqui está o protótipo unindo o visual dourado/escuro do seu novo design com todas as funcionalidades que você já tem na versão roxa:
+
+, gerada com IA
+Se quiser, podemos ajustar algum detalhe visual ou já partir para montar o código HTML/CSS ou React dessa interface!
+
+
+Editar imagem
+A linha de combate, recursos, etc ficou repetida no meio e em baixo. Prefiro manter no meio mesmo. Não quero adicionar ícone de som nem caneta nas barras de ataques. Não precisa escrever "Ataques e magia". Não gosto dessa linha de outros dados. Gostaria de ter uma ser algo mais organizado. Os círculos azuis de espaço de magias estão mais legais espaçados. Acredito que não dê para escrever um nome grande no campo de nome.
+
+Aqui está o protótipo ajustado com a barra de abas única no meio, mais espaço para nomes longos no topo, remoção dos ícones extras dos cards e do campo "Outros dados", e os círculos de magia mais espaçados:
+
+, gerada com IA
+Se quiser, o próximo passo pode ser ajustar o último detalhe visual (como remover o título "Ataques e magias" que ainda apareceu ali) ou já partir para montar o código HTML/CSS ou React dessa interface!
+
+
+Editar imagem
+Não gosto como está essa área de normal, vantagem e desvantagem, e esse + novo não parece fazer sentido para mim..
+
+Aqui está a nova versão com a barra de Normal | Vantagem | Desvantagem ocupando toda a largura de forma equilibrada, sem o botão + Novo solto ali em cima — e com o + Adicionar de volta de um jeito mais discreto no final da lista de ataques:
+
+, gerada com IA
+
+Editar imagem
+Faça esse campo do normal, vantagem, ... seguir o mesmo padrão quadrado de borda. Acho que não gostei de como ficou a área de últimas rolagens.
+
+Aqui está o protótipo atualizado com o seletor Normal | Vantagem | Desvantagem seguindo o mesmo padrão de cantos retos e borda dourada, e a área de Últimas rolagens redesenhada de forma mais limpa e organizada no rodapé:
+
+, gerada com IA
+
+Editar imagem
+Remova a escrita "Ataques e magias" em cima das caixas. Você também precisa devolver o campo de outros dados de uma forma mais bonita.
+
+Aqui está o protótipo atualizado sem o título "Ataques e magias" acima dos cards e com o campo de Outros dados integrado ao visual escuro e dourado, com ícone de dado e botão Rolar no mesmo padrão de bordas retas:
+
+, gerada com IA
+
+Editar imagem
+Mantenha os círculos azuis de magias espaçados igual a imagem original. O primeiro sempre na ponta e o último na outra ponta. Mantenha a fonte Marcellus em toda a escrita.
+
+Aqui está o protótipo atualizado com os espaços de magia alinhados de ponta a ponta (como na imagem original) e a tipografia Marcellus aplicada em toda a interface:
+
+, gerada com IA
+
+Editar imagem
+Deixe o campo de normal no meio, vantagem na direita e desvantagem na esquerda.
+
+Aqui está o protótipo atualizado com a ordem Desvantagem | Normal | Vantagem, mantendo Normal em destaque no centro e todo o restante da interface idêntico:
+
+, gerada com IA
+
+Editar imagem
+Gostei.
+
+Que bom que ficou do seu agrado! O visual com a fonte Marcellus, as bordas douradas retas e a ordem Desvantagem | Normal | Vantagem fechou muito bem — ficou bem limpo, organizado e fiel à identidade sombria de RPG.
+
+Quando quiser passar isso para o código da sua extensão do Owlbear Rodeo, é só dizer qual stack você está usando (React, HTML/CSS puro, Tailwind, etc.) que a gente monta a estrutura, o CSS do orb de HP e os componentes das abas juntos.
+
+Se for consumir muitos tokens, não leia.
+
+Li o manifest.json e a estrutura principal do index.html (CSS, <template id="tpl"> e os pontos de integração do OBR) — o suficiente para mapear o HUD sem precisar destrinchar cada função auxiliar.   
+manifest.json
++ 1
+
+A boa notícia é que a sua extensão já tem quase tudo que o protótipo pede, e as mudanças são bem pontuais no CSS/HTML (com pouquíssimo ajuste no JS):   
+watermarked_img_11439910319319525168.jpg
++ 1
+
+1. O que já bate com o protótipo (não precisa mexer na lógica)
+Abas no meio (nav): Combate, Recursos, Testes, Lore, Ajustes já ficam logo abaixo do cabeçalho, não no rodapé.   
+watermarked_img_11439910319319525168.jpg
++ 1
+
+Modo de rolagem (#mode): já tem Normal, Vantagem e Desvant. — só precisa reordenar os botões para Desvant., Normal, Vantagem e tirar o border-radius.   
+watermarked_img_11439910319319525168.jpg
++ 1
+
+Ações (#actions + #addAction): já renderiza cards com Atacar, Dano/Cura, Crítico, Conjurar Xº e o botão tracejado + Adicionar no fim da lista.   
+watermarked_img_11439910319319525168.jpg
++ 1
+
+Outros dados (#dice + #rollDice): já existe na aba de combate.   
+watermarked_img_11439910319319525168.jpg
++ 1
+
+Log (footer > #log): já fica embaixo com <details open><summary>Últimas rolagens</summary>.   
+watermarked_img_11439910319319525168.jpg
++ 1
+
+2. O que muda para ficar igual ao protótipo
+Tipografia Marcellus: importar a fonte no index.html e aplicar em body, input, button, select, textarea e summary.   
+watermarked_img_11439910319319525168.jpg
++ 1
+
+Cantos retos e bordas douradas: trocar --bg, --card, --line, --acc e --sel para carvão/dourado e zerar border-radius nos containers, botões, inputs e #mode.   
+watermarked_img_11439910319319525168.jpg
++ 1
+
+Topo e chips: dar mais largura ao #name, mover Inspiração e Rolagem secreta para uma faixa compacta/ícones abaixo ou ao lado do cabeçalho, e encaixar Prof. / Perc. / Iniciativa sem estourar a linha.   
+watermarked_img_11439910319319525168.jpg
++ 1
+
+HP Orb + CA/CD + Dano/Cura: o seu HTML atual usa um bloco .stats com barra linear e escudo em clip-path; para ter o orb central com líquido + CA e CD quadrados nas laterais, vale trocar o miolo de .stats por um SVG/CSS de orb e manter os inputs (#hp, #hpmax, #hptemp, #ac) ligados aos mesmos IDs para não quebrar o OBR nem o Owl Trackers.   
+index.html
++ 1
+
+Espaços de magia no HUD: hoje os espaços ficam só na aba Recursos (#slots); para mostrar I ●●●○   II ●●●   III ●●○ esticado de ponta a ponta no Combate, dá para renderizar um espelho somente-leitura/clique rápido a partir de sheet.slots.   
+index.html
++ 1
+
+Título "Ataques e magias": esconder ou remover o <h3> acima de #actions.   
+watermarked_img_11439910319319525168.jpg
++ 1
+
+Se quiser, eu te entrego o CSS + patch do #hud pronto para colar no index.html mantendo todos os IDs e handlers do seu JS intactos.
+
+Faça isso.
+
+Fechado — vou te dar o CSS + o patch do #hud / Combate mantendo todos os IDs, nomes de metadata (KEY, HP_KEY), OBR e handlers que já existem no teu index.html.   
+index.html
+
+Como o manifest.json define width: 340, height: 850 e o teu protótipo usa Marcellus, cantos retos e bordas douradas, o jeito mais limpo de aplicar isso sem quebrar o render() é:   
+manifest.json
++ 1
+
+Carregar a fonte Marcellus no topo do index.html.
+
+Trocar o bloco <style> pelo tema escuro/dourado com cantos retos (border-radius: 0), orb de HP com líquido, CA e CD quadrados, Desvantagem | Normal | Vantagem nessa ordem e slots de magia alinhados de ponta a ponta.
+
+Ajustar o <template id="tpl"> (removendo o <h3>Ataques e magias</h3> e adicionando o container #hudSlots dentro de Combate).
+
+Adicionar uma função pequena renderHudSlots() chamada no update() e no renderSlots().
+
+1. Fonte + CSS para colar no lugar do <style> atual
+HTML
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Marcellus&display=swap" rel="stylesheet">
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0f0e0b;
+    --card: #171510;
+    --line: #6b5628;
+    --line-soft: #3a2f18;
+    --dim: #9e947d;
+    --txt: #f3ead3;
+    --acc: #d4af5a;
+    --sel: #2b2210;
+    --dmg: #5a1612;
+    --heal: #23471d;
+    --slot: #4f86d6;
+  }
+  * { box-sizing: border-box; border-radius: 0; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0; height: 100vh; display: flex; flex-direction: column;
+    font: 13px/1.35 "Marcellus", Georgia, serif;
+    background: var(--bg); color: var(--txt);
+  }
+  main { flex: 1; min-height: 0; overflow-y: auto; padding: 0 10px 10px; }
+  input, select, button, textarea {
+    font: inherit; color: var(--txt);
+    background: #12100c; border: 1px solid var(--line); padding: 5px 8px;
+  }
+  button { cursor: pointer; }
+  button:disabled { cursor: default; opacity: .45; }
+  input[type=checkbox] { width: 13px; height: 13px; margin: 0; accent-color: var(--acc); }
+  input[type=range] { flex: 1; min-width: 0; padding: 0; border: 0; background: none; accent-color: var(--acc); }
+  input[type=number] { text-align: center; -moz-appearance: textfield; appearance: textfield; padding: 2px; }
+  input::-webkit-inner-spin-button { display: none; }
+  h3 { margin: 12px 0 6px; font-size: 13px; font-weight: 400; color: var(--acc); }
+  h3 span { display: block; font-size: 11px; color: var(--dim); }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+
+  /* Cabeçalho sticky */
+  #hud {
+    position: sticky; top: 0; z-index: 5;
+    background: var(--bg); margin: 0 -10px 8px; padding: 8px 10px 0;
+  }
+  .top { justify-content: space-between; margin-bottom: 4px; }
+  #name {
+    flex: 1; min-width: 0; font-size: 20px; letter-spacing: .02em;
+    color: var(--acc); border: 0; background: none; padding: 0;
+  }
+  .top label { color: var(--dim); font-size: 12px; display: flex; align-items: center; gap: 4px; }
+  #level { width: 42px; font-size: 13px; }
+
+  .meta-strip {
+    display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+    font-size: 11px; color: var(--dim); margin-bottom: 8px;
+  }
+  .chips { display: flex; gap: 4px; align-items: center; }
+  .chips label {
+    display: inline-flex; gap: 4px; align-items: center;
+    padding: 2px 6px; border: 1px solid var(--line); cursor: pointer; color: var(--txt);
+  }
+  .chips label:has(:checked) { background: var(--sel); border-color: var(--acc); color: var(--acc); }
+
+  /* Bloco vital: CA | Orb HP | CD */
+  .vitals {
+    display: grid; grid-template-columns: 64px 1fr 64px;
+    gap: 8px; align-items: center; margin-bottom: 8px;
+  }
+  .box-stat {
+    border: 1px solid var(--line); background: var(--card);
+    height: 68px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 2px;
+  }
+  .box-stat small { font-size: 10px; color: var(--dim); letter-spacing: .06em; }
+  .box-stat input {
+    width: 100%; border: 0; background: none;
+    font-size: 22px; color: var(--txt); padding: 0;
+  }
+  .orb {
+    position: relative; width: 138px; height: 138px; margin: 0 auto;
+    border-radius: 999px; border: 2px solid var(--acc);
+    box-shadow: inset 0 0 0 3px var(--bg), inset 0 0 0 4px var(--line);
+    overflow: hidden; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; background: #1c0b0a;
+  }
+  .orb-fill {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    background: linear-gradient(180deg, #a61e18 0%, #6e110d 100%);
+    transition: height .25s ease; z-index: 0;
+  }
+  .orb > *:not(.orb-fill) { position: relative; z-index: 1; }
+  .orb-hp { display: flex; align-items: baseline; gap: 2px; font-size: 32px; line-height: 1; }
+  .orb-hp input {
+    width: 58px; border: 0; background: none; font-size: 32px; line-height: 1; padding: 0;
+  }
+  .orb-sub { font-size: 11px; color: var(--txt); opacity: .9; }
+  .orb-temp { display: flex; align-items: center; gap: 2px; font-size: 11px; color: #6fc3ff; }
+  .orb-temp input {
+    width: 30px; border: 0; background: none; color: #6fc3ff; font-size: 11px; padding: 0;
+  }
+
+  /* Barra Dano | Valor | Cura */
+  .hp-actions { display: grid; grid-template-columns: 1fr 64px 1fr; gap: 6px; margin-bottom: 8px; }
+  #hpDelta { width: 100%; font-size: 15px; }
+  #btnDmg { background: var(--dmg); border-color: #8f2a24; }
+  #btnHeal { background: var(--heal); border-color: #467a3b; }
+
+  /* Slots de magia ponta a ponta */
+  .hud-slots {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 6px; font-size: 11px; color: var(--slot); margin-bottom: 8px; padding: 0 2px;
+  }
+  .hud-slot-grp { display: inline-flex; align-items: center; gap: 4px; }
+  .hud-slot-grp b { color: var(--slot); font-weight: 400; }
+  .slot-dot {
+    width: 8px; height: 8px; border-radius: 999px;
+    border: 1px solid var(--slot); background: transparent; padding: 0;
+  }
+  .slot-dot.on { background: var(--slot); }
+
+  /* Desvantagem | Normal | Vantagem */
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; flex: 1; }
+  .seg button { background: var(--card); border: 1px solid var(--line-soft); color: var(--dim); padding: 6px 4px; }
+  .seg button.on { border-color: var(--acc); color: var(--txt); background: var(--sel); }
+  #init { padding: 6px 8px; white-space: nowrap; }
+
+  /* Abas no meio */
+  nav { display: flex; border-bottom: 1px solid var(--line-soft); margin-top: 4px; }
+  nav button {
+    flex: 1; background: none; border: 0; border-bottom: 2px solid transparent;
+    color: var(--dim); padding: 7px 2px; font-size: 12px;
+  }
+  nav button.on { color: var(--acc); border-bottom-color: var(--acc); }
+
+  /* Cards e ações */
+  .card, #abilities > div, details.box {
+    background: var(--card); border: 1px solid var(--line); padding: 9px; margin-bottom: 8px;
+  }
+  summary { cursor: pointer; color: var(--dim); font-size: 11px; }
+  .head { display: flex; gap: 8px; align-items: center; }
+  .title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .title b { display: block; font-weight: 400; }
+  .title small { display: block; font-size: 11px; color: var(--dim); }
+  .head > button { flex: none; min-width: 84px; background: #8f3d0e; border-color: var(--acc); }
+  .rolls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+  .rolls button { padding: 6px 2px; white-space: nowrap; }
+  #addAction, #addResource { width: 100%; border-style: dashed; background: none; color: var(--dim); margin-bottom: 8px; }
+
+  /* Outros dados */
+  .dice-bar { display: flex; margin-bottom: 8px; }
+  .dice-bar input { flex: 1; min-width: 0; border-right: 0; }
+  .dice-bar button { background: var(--sel); border-color: var(--acc); padding: 5px 14px; }
+
+  /* Rodapé / Últimas rolagens */
+  footer { border-top: 1px solid var(--line); padding: 6px 10px; background: var(--bg); }
+  footer summary { font-size: 12px; color: var(--acc); }
+  #log { max-height: 76px; overflow-y: auto; font-size: 12px; color: var(--dim); }
+  #log div { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; border-top: 1px solid var(--line-soft); }
+  #log div:first-child { color: var(--txt); }
+
+  /* Demais abas (mantendo compatibilidade) */
+  .uses { display: flex; gap: 6px; align-items: center; margin-top: 8px; }
+  .uses button { width: 32px; padding: 3px 0; }
+  .uses b { min-width: 52px; text-align: center; }
+  .card > details { margin-top: 8px; border-top: 1px solid var(--line-soft); padding-top: 6px; }
+  .form { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+  .form label { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 11px; color: var(--dim); }
+  .form .wide { grid-column: 1 / -1; }
+  .form input, .form select { width: 100%; min-width: 0; text-align: left; }
+  .form .del { grid-column: 1 / -1; justify-self: end; color: #ff8d8d; }
+  .death { display: flex; align-items: center; gap: 5px; margin-bottom: 6px; color: var(--dim); }
+  .death > span:first-child { width: 60px; }
+  .death input { appearance: none; width: 15px; height: 15px; border: 1px solid var(--dim); border-radius: 999px; }
+  .death input:checked { background: var(--acc); border-color: var(--acc); }
+  #abilities { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  #abilities > div { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 0; padding: 6px; font-size: 11px; color: var(--dim); }
+  #abilities input[type=number] { width: 100%; border: 0; background: none; font-size: 13px; }
+  #abilities .mod { width: 100%; font-size: 18px; }
+  #abilities .salv { display: flex; align-items: center; gap: 4px; width: 100%; }
+  #abilities .salv button { flex: 1; min-width: 0; padding: 3px 0; font-size: 11px; }
+  .skill { display: flex; gap: 4px; margin-bottom: 3px; }
+  .skill button { flex: 1; text-align: left; }
+  .backup { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 6px; }
+  .backup select { flex: 1; min-width: 0; }
+  .backup textarea { width: 100%; font: 11px monospace; }
+  .owl { font-size: 10px; color: var(--acc); }
+  .slot { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin-bottom: 6px; }
+  .slot > span:first-child { width: 26px; color: var(--dim); }
+  .slot input { width: 16px; height: 16px; }
+  #slotMax { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 6px 0; }
+  #slotMax input { width: 44px; }
+  #dcBonus, #atkBonus { width: 48px; }
+  .lore { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+  .lore label { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--dim); min-width: 0; }
+  .lore input, .lore textarea { width: 100%; }
+  .lore .wide { grid-column: 1 / -1; }
+  #hdEdit { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; align-items: center; margin: 6px 0; }
+  .group > summary { font-size: 13px; color: var(--txt); }
+  .group[open] > summary { margin-bottom: 9px; }
+  .sub { border-top: 1px solid var(--line-soft); padding: 8px 0 0; margin-bottom: 8px; }
+  .step { display: grid; grid-template-columns: 1fr 30px 44px 30px; gap: 4px; align-items: center; text-align: center; margin-bottom: 5px; }
+  .step span { text-align: left; }
+  #visDark { width: 56px; }
+  .ver { display: block; margin-top: 8px; color: var(--dim); }
+  button:focus-visible, summary:focus-visible, input:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
+</style>
+2. Patch do <header id="hud"> e <section data-pane="combat"> no <template id="tpl">
+HTML
+<header id="hud">
+  <div class="row top">
+    <input id="name" placeholder="Nome do personagem">
+    <label>Nível <input id="level" type="number" min="1" max="20"></label>
+  </div>
+  <div class="meta-strip">
+    <div class="chips">
+      <label><input id="inspiration" type="checkbox"> ★ Inspiração</label>
+      <label class="gm"><input id="secret" type="checkbox"> Segredo</label>
+    </div>
+    <span>Prof. <b id="prof"></b></span>
+    <span>· Perc. <b id="perc" title="Percepção passiva"></b></span>
+    <button id="init" type="button"></button>
+  </div>
+  <div class="vitals">
+    <div class="box-stat"><small>CA</small><input id="ac" type="number" aria-label="CA"></div>
+    <div class="orb">
+      <div class="orb-fill" id="hpbar"></div>
+      <div class="orb-hp"><input id="hp" type="number" min="0" aria-label="HP atual"></div>
+      <div class="orb-sub">de <span id="hpmaxLabel"></span></div>
+      <div class="orb-temp">+<input id="hptemp" type="number" min="0" aria-label="HP temporário"> temp.</div>
+      <input id="hpmax" type="number" min="0" aria-label="HP máximo" hidden>
+    </div>
+    <div class="box-stat"><small>CD</small><b id="spellDcHud">–</b></div>
+  </div>
+  <div class="hp-actions">
+    <button id="btnDmg" type="button">Dano</button>
+    <input id="hpDelta" type="number" min="1" value="5" aria-label="Valor de dano ou cura">
+    <button id="btnHeal" type="button">Cura</button>
+  </div>
+  <div id="hudSlots" class="hud-slots"></div>
+  <div class="row">
+    <div class="seg" id="mode">
+      <button data-mode="dis" type="button">Desvantagem</button>
+      <button data-mode="" type="button">Normal</button>
+      <button data-mode="adv" type="button">Vantagem</button>
+    </div>
+  </div>
+  <nav>
+    <button data-tab="combat">Combate</button>
+    <button data-tab="res">Recursos</button>
+    <button data-tab="tests">Testes</button>
+    <button data-tab="lore">Lore</button>
+    <button data-tab="info">Ajustes</button>
+  </nav>
+</header>
+<section data-pane="combat">
+  <div id="actions"></div>
+  <button id="addAction">+ Adicionar</button>
+  <div class="dice-bar">
+    <input id="dice" placeholder="ex.: 1d8+3">
+    <button id="rollDice">Rolar</button>
+  </div>
+  <details class="box group" data-k="morte"><summary>Resistência contra a morte</summary>
+    <div class="death"><span>Sucessos</span><span id="death-success"></span></div>
+    <div class="death"><span>Falhas</span><span id="death-fail"></span></div>
+    <button id="rollDeath">Rolar resistência contra a morte</button>
+  </details>
+</section>
+3. Pequenos ajustes no <script type="module">
+No update(): troque a atualização do #hpbar e adicione renderHudSlots():   
+index.html
+
+JavaScript
+const dc = spellDc();
+$("spellDc").textContent = dc ?? "–";
+$("spellDcHud").textContent = dc ?? "–";
+$("hpmaxLabel").textContent = sheet.hpmax;
+const ratio = sheet.hpmax ? Math.max(0, Math.min(1, sheet.hp / sheet.hpmax)) : 0;
+$("hpbar").style.height = `${ratio * 100}%`;
+renderHudSlots();
+Função renderHudSlots(): monta os grupos I, II, III (ou os níveis ativos) esticados de ponta a ponta e clicáveis para gastar/recuperar espaço:
+
+JavaScript
+const ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"];
+function renderHudSlots() {
+  const host = $("hudSlots");
+  if (!host) return;
+  const active = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((n) => sheet.slots?.[n]?.max > 0).slice(0, 3);
+  if (!active.length) return host.replaceChildren();
+  host.replaceChildren(...active.map((n) => {
+    const slot = sheet.slots[n];
+    const grp = el("div", { className: "hud-slot-grp" });
+    grp.append(el("b", { textContent: ROMAN[n] }));
+    for (let i = 0; i < Math.min(slot.max, 6); i++) {
+      const on = i < slot.current;
+      grp.append(el("button", {
+        type: "button",
+        className: `slot-dot${on ? " on" : ""}`,
+        title: `${n}º nível (${slot.current}/${slot.max})`,
+        onclick: () => { slot.current = on ? i : i + 1; renderSlots(); save(`s:${n}`); },
+      }));
+    }
+    return grp;
+  }));
+}
+Botões Dano e Cura no build(): ligam direto no #hpDelta, descontando hptemp primeiro no dano (igual ao comportamento de RPG) e chamando save("hp") / save("hptemp"):
+
+JavaScript
+const applyDelta = (heal) => {
+  const amt = Math.max(0, Math.trunc(Number($("hpDelta").value)) || 0);
+  if (!amt) return;
+  if (heal) {
+    sheet.hp = Math.min(sheet.hpmax, sheet.hp + amt);
+    if (sheet.hp > 0) sheet.death = { success: 0, fail: 0 };
+  } else {
+    const temp = sheet.hptemp || 0;
+    const absorbed = Math.min(temp, amt);
+    sheet.hptemp = temp - absorbed;
+    sheet.hp = Math.max(0, sheet.hp - (amt - absorbed));
+    $("hptemp").value = sheet.hptemp;
+  }
+  showHp();
+  save("hp");
+  if (!heal) save("hptemp");
+};
+$("btnDmg").onclick = () => applyDelta(false);
+$("btnHeal").onclick = () => applyDelta(true);
+Detalhe no buildLore(): como #hptemp agora vive no #hud, garanta que ele continue sendo populado mesmo se buildLore() rodar depois do build() (já está lá, só confira que o render() não remova #hpmaxLabel ao sincronizar hpmax com bar).   
+index.html
+
+Se quiser, o próximo passo é ajustar o showLog() para dividir a última rolagem em duas colunas (nome à esquerda, valor à direita) como ficou no protótipo.
+
+Você consegue atualizar direto nos arquivos?
+
+Não consigo alterar os teus ficheiros locais nem o repositório diretamente — por aqui não tenho ferramenta de escrita em disco nem acesso ao ambiente do Owlbear Rodeo.
+
+O que posso fazer para te poupar trabalho:
+
+Entregar o index.html completo já fundido com o CSS, o #hud, o Combate e os ajustes no <script> (em vez de pedaços soltos), para copiares e colares de uma vez.
+
+Gerar um ficheiro para descarregar (se quiseres o conteúdo em formato .html pronto na resposta).
+
+Queres que eu te devolva o index.html inteiro já pronto para substituir?
+
+Sim.
+
+O teu ficheiro HTML está pronto
+
+Ícone do app HTML
+index
+ HTML 
+Já vem completo com o index.html atualizado e pronto para substituir o da tua extensão (manifest.json continua igual, não precisa de alterações).
+
+O que já está aplicado:
+
+Fonte Marcellus carregada do Google Fonts e aplicada em toda a interface.
+
+Tema escuro/dourado com cantos retos (border-radius: 0), CA e CD nas laterais e orb de HP central com líquido animado.
+
+Barra Dano | Valor | Cura ligada diretamente ao HP (descontando primeiro hptemp no dano) e sincronizando com o Owl Trackers.
+
+Espaços de magia (I, II, III...) alinhados de ponta a ponta logo abaixo da barra de dano/cura e clicáveis.
+
+Ordem Desvantagem | Normal | Vantagem com bordas retas douradas.
+
+Título "Ataques e magias" removido e barra de Outros dados (ex.: 1d8+3 + Rolar) estilizada no mesmo padrão.
+
+
+
+
+
+
+
+O Gemini é uma IA e pode cometer erros.
+
+Converter chat para PDF
+Converter chat para PDF
+Abrir este chat no Acrobat
+Fazer upgrade
+Processado e analisado em código
 <!doctype html>
 <meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Marcellus&display=swap" rel="stylesheet">
 <style>
-  :root { color-scheme: dark; --bg:#16161c; --card:#1d1e27; --line:#2e303c; --dim:#8b8da0; --txt:#ececf2; --acc:#9d8cff; --sel:#2d2950; }
-  * { box-sizing: border-box; }
+  :root {
+    color-scheme: dark;
+    --bg: #0f0e0b;
+    --card: #171510;
+    --line: #6b5628;
+    --line-soft: #3a2f18;
+    --dim: #9e947d;
+    --txt: #f3ead3;
+    --acc: #d4af5a;
+    --sel: #2b2210;
+    --dmg: #5a1612;
+    --heal: #23471d;
+    --slot: #4f86d6;
+  }
+  * { box-sizing: border-box; border-radius: 0; }
   [hidden] { display: none !important; }
-  body { margin:0; height:100vh; display:flex; flex-direction:column; font:13px Inter,system-ui,sans-serif; background:var(--bg); color:var(--txt); }
-  main { flex:1; min-height:0; overflow-y:auto; padding:10px; }
-  input,select,button,textarea { font:inherit; color:var(--txt); background:#14151b; border:1px solid var(--line); border-radius:7px; padding:5px 9px; }
-  button { cursor:pointer; } button:disabled { cursor:default; opacity:.5; }
-  input[type=checkbox] { width:13px; height:13px; margin:0; accent-color:var(--acc); }
-  input[type=range] { flex:1; min-width:0; padding:0; border:0; background:none; accent-color:var(--acc); }
-  input[type=number] { text-align:center; -moz-appearance:textfield; appearance:textfield; padding:2px; }
-  input::-webkit-inner-spin-button { display:none; }
-  h3 { margin:14px 0 6px; font-size:11px; letter-spacing:.06em; text-transform:uppercase; color:var(--dim); }
-  .row { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-bottom:8px; }
-  #name { flex:1; min-width:0; font-size:17px; font-weight:700; border-color:transparent; background:none; padding-left:3px; }
-  #level { width:40px; }
-  .seg { flex:1; display:flex; border:1px solid var(--line); border-radius:8px; overflow:hidden; }
-  .seg button { flex:1; border:0; border-radius:0; background:none; color:var(--dim); padding:6px 2px; }
-  .seg button.on { background:var(--sel); color:var(--txt); }
-  nav { display:flex; border-bottom:1px solid var(--line); }
-  nav button { flex:1; background:none; border:0; border-bottom:2px solid transparent; border-radius:0; color:var(--dim); padding:7px; }
-  nav button.on { color:var(--txt); border-color:var(--acc); }
-  .card, #abilities > div, details.box { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:7px; margin-bottom:6px; }
-  summary { cursor:pointer; color:var(--dim); font-size:11px; }
-  .card { padding:9px; margin-bottom:8px; }
-  .head { display:flex; gap:8px; align-items:center; }
-  .title { flex:1; min-width:0; overflow-wrap:anywhere; }
-  .title b { display:block; }
-  .title small { display:block; font-size:11px; color:var(--dim); }
-  .head > button { flex:none; min-width:84px; background:var(--sel); border-color:#4a4380; }
-  .rolls { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; margin-top:8px; }
-  .rolls button { padding:6px 2px; white-space:nowrap; }
-  .uses { display:flex; gap:6px; align-items:center; margin-top:8px; }
-  .uses button { width:32px; padding:3px 0; }
-  .uses b { min-width:52px; text-align:center; }
-  .card > details { margin-top:8px; border-top:1px solid var(--line); padding-top:6px; }
-  .form { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:8px; }
-  .form label { display:flex; flex-direction:column; gap:2px; min-width:0; font-size:11px; color:var(--dim); }
-  .form .wide { grid-column:1/-1; }
-  .form input, .form select { width:100%; min-width:0; text-align:left; font-size:13px; }
-  .form .del { grid-column:1/-1; justify-self:end; color:#ff8d8d; }
-  #addAction { width:100%; border-style:dashed; background:none; color:var(--dim); }
-  #dice { flex:1; min-width:0; }
-  .death { display:flex; align-items:center; gap:5px; margin-bottom:6px; color:var(--dim); }
-  .death > span:first-child { width:60px; }
-  .death input { appearance:none; width:15px; height:15px; margin-right:1px; border:1px solid var(--dim); border-radius:50%; vertical-align:middle; }
-  .death input:checked { background:var(--acc); border-color:var(--acc); }
-  #abilities { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
-  #abilities > div { display:flex; flex-direction:column; align-items:center; gap:4px; margin:0; padding:5px; font-size:11px; color:var(--dim); }
-  #abilities input[type=number] { width:100%; border:0; background:none; font-size:13px; }
-  #abilities .mod { width:100%; font-size:18px; font-weight:700; }
-  #abilities .salv { display:flex; align-items:center; gap:4px; width:100%; }
-  #abilities .salv button { flex:1; min-width:0; padding:3px 0; font-size:11px; }
-  .skill { display:flex; gap:4px; margin-bottom:3px; }
-  .skill button { flex:1; text-align:left; }
-  .backup { display:flex; flex-wrap:wrap; gap:4px; align-items:center; margin-top:6px; }
-  .backup select { flex:1; min-width:0; }
-  .backup textarea { width:100%; font:11px monospace; }
-  #hdRows b { flex:1; }
-  .owl { font-size:10px; color:var(--acc); }
-  .slot { display:flex; flex-wrap:wrap; gap:5px; align-items:center; margin-bottom:6px; }
-  .slot > span:first-child { width:26px; color:var(--dim); }
-  .slot input { width:16px; height:16px; }
-  #slotMax { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; margin:6px 0; }
-  #slotMax input { width:44px; }
-  #addResource { width:100%; border-style:dashed; background:none; color:var(--dim); }
-  #dcBonus, #atkBonus { width:48px; }
-  .lore { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:6px; }
-  .lore label { display:flex; flex-direction:column; gap:2px; font-size:11px; color:var(--dim); min-width:0; }
-  .lore input { width:100%; } .lore .wide { grid-column:1/-1; }
-  .lore textarea { width:100%; resize:vertical; }
-  #hdEdit { display:grid; grid-template-columns:repeat(3,1fr); gap:4px; align-items:center; margin:6px 0; }
-  #hdEdit input { width:100%; }
-  footer { border-top:1px solid var(--line); padding:5px 10px; }
-  footer summary { font-weight:700; text-transform:uppercase; }
-  #log { max-height:84px; overflow-y:auto; font-size:12px; color:var(--dim); }
-  #log div { padding:3px 0; border-bottom:1px solid var(--line); }
-  #log div:first-child { color:var(--txt); }
-  main { padding:0 10px 10px; }
-  #hud { position:sticky; top:0; z-index:5; background:var(--bg); margin:0 -10px 8px; padding:8px 10px 0; }
-  #hud .row { margin-bottom:6px; } .top label { color:var(--dim); }
-  .stats { display:grid; grid-template-columns:1.9fr 1fr .8fr .8fr; gap:6px; margin-bottom:8px; }
-  .stats > div { position:relative; display:flex; flex-wrap:wrap; justify-content:center; align-content:center; align-items:center; min-height:62px; padding:4px; background:var(--card); border-radius:8px; overflow:hidden; }
-  .stats small { width:100%; text-align:center; font-size:10px; color:var(--dim); }
-  .stats input, .stats b { font-size:19px; font-weight:700; border:0; background:none; text-align:center; }
-  .stats .hp input { width:40%; }
-  .stats label { width:100%; text-align:center; font-size:10px; color:#6fc3ff; }
-  .stats #hptemp { width:36px; font-size:12px; color:#6fc3ff; }
-  .stats .shield { background:none; isolation:isolate; }
-  .shield::before { content:""; position:absolute; inset:0 6px; z-index:-1; background:var(--sel); clip-path:polygon(0 0,100% 0,100% 58%,50% 100%,0 58%); }
-  #ac { width:100%; padding-bottom:8px; }
-  .bar { width:100%; height:5px; margin-top:3px; border-radius:3px; background:var(--line); overflow:hidden; } .bar i { display:block; height:100%; }
-  .chips label { display:flex; gap:5px; align-items:center; padding:3px 10px; border:1px solid var(--line); border-radius:20px; cursor:pointer; }
-  .chips label:has(:checked) { background:var(--sel); border-color:var(--acc); }
-  nav button { padding:7px 2px; }
-  h3 { text-transform:none; letter-spacing:0; font-size:13px; color:var(--txt); }
-  h3 span { display:block; font-size:11px; font-weight:400; color:var(--dim); }
-  footer summary { text-transform:none; } #log { max-height:66px; }
-  section > .row:first-child, #lore { margin-top:10px; }
-  .group { margin-top:8px; padding:9px; } .group > summary { font-size:13px; font-weight:700; color:var(--txt); }
-  .group[open] > summary { margin-bottom:9px; }
-  .sub { border-top:1px solid var(--line); padding:8px 0 0; margin-bottom:8px; } .sub > summary { margin-bottom:6px; }
-  .step { display:grid; grid-template-columns:1fr 30px 44px 30px; gap:4px; align-items:center; text-align:center; margin-bottom:5px; } .step span { text-align:left; }
-  #visDark { width:56px; }
-  .ver { display:block; margin-top:8px; color:var(--dim); }
-  button:focus-visible, summary:focus-visible, input:focus-visible { outline:2px solid var(--acc); outline-offset:1px; }
-  /* parte fixa compacta: sobra mais tela para o conteúdo */
-  #hud { padding-top:5px; margin-bottom:6px; }
-  #hud .row { margin-bottom:4px; gap:4px; }
-  #name { font-size:14px; padding-top:1px; padding-bottom:1px; }
-  #level { padding:1px; }
-  .stats { gap:4px; margin-bottom:4px; }
-  .stats > div { min-height:40px; padding:2px; }
-  .stats small { font-size:9px; line-height:11px; }
-  .stats input, .stats b { font-size:15px; line-height:18px; padding-top:0; padding-bottom:0; }
-  .stats .hp input { width:23%; }
-  .stats .hp label { width:auto; margin-left:6px; }
-  .stats .hp #hptemp { width:24px; font-size:11px; }
-  #ac { padding-bottom:2px; }
-  .bar { height:3px; margin-top:1px; }
-  .seg button, #init { padding:2px; font-size:12px; } #init { padding:2px 8px; }
-  .chips label { padding:0 8px; font-size:11px; }
-  nav button { padding:3px 2px; font-size:12px; }
-  footer { padding:2px 10px; } footer summary { font-size:11px; } #log { max-height:36px; font-size:11px; } #log div { padding:1px 0; }
+  body {
+    margin: 0; height: 100vh; display: flex; flex-direction: column;
+    font: 13px/1.35 "Marcellus", Georgia, serif;
+    background: var(--bg); color: var(--txt);
+  }
+  main { flex: 1; min-height: 0; overflow-y: auto; padding: 0 10px 10px; }
+  input, select, button, textarea {
+    font: inherit; color: var(--txt);
+    background: #12100c; border: 1px solid var(--line); padding: 5px 8px;
+  }
+  button { cursor: pointer; }
+  button:disabled { cursor: default; opacity: .45; }
+  input[type=checkbox] { width: 13px; height: 13px; margin: 0; accent-color: var(--acc); }
+  input[type=range] { flex: 1; min-width: 0; padding: 0; border: 0; background: none; accent-color: var(--acc); }
+  input[type=number] { text-align: center; -moz-appearance: textfield; appearance: textfield; padding: 2px; }
+  input::-webkit-inner-spin-button { display: none; }
+  h3 { margin: 12px 0 6px; font-size: 13px; font-weight: 400; color: var(--acc); }
+  h3 span { display: block; font-size: 11px; color: var(--dim); }
+  .row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+
+  /* Cabeçalho sticky */
+  #hud {
+    position: sticky; top: 0; z-index: 5;
+    background: var(--bg); margin: 0 -10px 8px; padding: 8px 10px 0;
+  }
+  .top { justify-content: space-between; margin-bottom: 4px; }
+  #name {
+    flex: 1; min-width: 0; font-size: 20px; letter-spacing: .02em;
+    color: var(--acc); border: 0; background: none; padding: 0;
+  }
+  .top label { color: var(--dim); font-size: 12px; display: flex; align-items: center; gap: 4px; }
+  #level { width: 42px; font-size: 13px; }
+
+  .meta-strip {
+    display: flex; flex-wrap: wrap; gap: 6px; align-items: center;
+    font-size: 11px; color: var(--dim); margin-bottom: 8px;
+  }
+  .chips { display: flex; gap: 4px; align-items: center; }
+  .chips label {
+    display: inline-flex; gap: 4px; align-items: center;
+    padding: 2px 6px; border: 1px solid var(--line); cursor: pointer; color: var(--txt);
+  }
+  .chips label:has(:checked) { background: var(--sel); border-color: var(--acc); color: var(--acc); }
+
+  /* Bloco vital: CA | Orb HP | CD */
+  .vitals {
+    display: grid; grid-template-columns: 64px 1fr 64px;
+    gap: 8px; align-items: center; margin-bottom: 8px;
+  }
+  .box-stat {
+    border: 1px solid var(--line); background: var(--card);
+    height: 68px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; gap: 2px;
+  }
+  .box-stat small { font-size: 10px; color: var(--dim); letter-spacing: .06em; }
+  .box-stat input, .box-stat b {
+    width: 100%; border: 0; background: none; font-weight: 400;
+    font-size: 22px; color: var(--txt); padding: 0; text-align: center;
+  }
+  .orb {
+    position: relative; width: 138px; height: 138px; margin: 0 auto;
+    border-radius: 999px; border: 2px solid var(--acc);
+    box-shadow: inset 0 0 0 3px var(--bg), inset 0 0 0 4px var(--line);
+    overflow: hidden; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; background: #1c0b0a;
+  }
+  .orb-fill {
+    position: absolute; left: 0; right: 0; bottom: 0;
+    background: linear-gradient(180deg, #a61e18 0%, #6e110d 100%);
+    transition: height .25s ease; z-index: 0;
+  }
+  .orb > *:not(.orb-fill) { position: relative; z-index: 1; }
+  .orb-hp { display: flex; align-items: baseline; gap: 2px; font-size: 32px; line-height: 1; }
+  .orb-hp input {
+    width: 62px; border: 0; background: none; font-size: 32px; line-height: 1; padding: 0;
+  }
+  .orb-sub { font-size: 11px; color: var(--txt); opacity: .9; }
+  .orb-temp { display: flex; align-items: center; gap: 2px; font-size: 11px; color: #6fc3ff; }
+  .orb-temp input {
+    width: 30px; border: 0; background: none; color: #6fc3ff; font-size: 11px; padding: 0;
+  }
+
+  /* Barra Dano | Valor | Cura */
+  .hp-actions { display: grid; grid-template-columns: 1fr 64px 1fr; gap: 6px; margin-bottom: 8px; }
+  #hpDelta { width: 100%; font-size: 15px; }
+  #btnDmg { background: var(--dmg); border-color: #8f2a24; }
+  #btnHeal { background: var(--heal); border-color: #467a3b; }
+
+  /* Slots de magia ponta a ponta */
+  .hud-slots {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 6px; font-size: 11px; color: var(--slot); margin-bottom: 8px; padding: 0 2px;
+  }
+  .hud-slot-grp { display: inline-flex; align-items: center; gap: 4px; }
+  .hud-slot-grp b { color: var(--slot); font-weight: 400; }
+  .slot-dot {
+    width: 8px; height: 8px; border-radius: 999px;
+    border: 1px solid var(--slot); background: transparent; padding: 0;
+  }
+  .slot-dot.on { background: var(--slot); }
+
+  /* Desvantagem | Normal | Vantagem */
+  .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; flex: 1; }
+  .seg button { background: var(--card); border: 1px solid var(--line-soft); color: var(--dim); padding: 6px 4px; }
+  .seg button.on { border-color: var(--acc); color: var(--txt); background: var(--sel); }
+  #init { padding: 3px 8px; font-size: 11px; white-space: nowrap; }
+
+  /* Abas no meio */
+  nav { display: flex; border-bottom: 1px solid var(--line-soft); margin-top: 4px; }
+  nav button {
+    flex: 1; background: none; border: 0; border-bottom: 2px solid transparent;
+    color: var(--dim); padding: 7px 2px; font-size: 12px;
+  }
+  nav button.on { color: var(--acc); border-bottom-color: var(--acc); }
+
+  /* Cards e ações */
+  .card, #abilities > div, details.box {
+    background: var(--card); border: 1px solid var(--line); padding: 9px; margin-bottom: 8px;
+  }
+  summary { cursor: pointer; color: var(--dim); font-size: 11px; }
+  .head { display: flex; gap: 8px; align-items: center; }
+  .title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .title b { display: block; font-weight: 400; }
+  .title small { display: block; font-size: 11px; color: var(--dim); }
+  .head > button { flex: none; min-width: 84px; background: #8f3d0e; border-color: var(--acc); }
+  .rolls { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+  .rolls button { padding: 6px 2px; white-space: nowrap; }
+  #addAction, #addResource { width: 100%; border-style: dashed; background: none; color: var(--dim); margin-bottom: 8px; }
+
+  /* Outros dados */
+  .dice-bar { display: flex; margin-bottom: 8px; }
+  .dice-bar input { flex: 1; min-width: 0; border-right: 0; }
+  .dice-bar button { background: var(--sel); border-color: var(--acc); padding: 5px 14px; }
+
+  /* Rodapé / Últimas rolagens */
+  footer { border-top: 1px solid var(--line); padding: 6px 10px; background: var(--bg); }
+  footer summary { font-size: 12px; color: var(--acc); }
+  #log { max-height: 76px; overflow-y: auto; font-size: 12px; color: var(--dim); }
+  #log div { display: flex; justify-content: space-between; gap: 8px; padding: 3px 0; border-top: 1px solid var(--line-soft); }
+  #log div:first-child { color: var(--txt); }
+
+  /* Demais abas (mantendo compatibilidade) */
+  .uses { display: flex; gap: 6px; align-items: center; margin-top: 8px; }
+  .uses button { width: 32px; padding: 3px 0; }
+  .uses b { min-width: 52px; text-align: center; }
+  .card > details { margin-top: 8px; border-top: 1px solid var(--line-soft); padding-top: 6px; }
+  .form { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+  .form label { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-size: 11px; color: var(--dim); }
+  .form .wide { grid-column: 1 / -1; }
+  .form input, .form select { width: 100%; min-width: 0; text-align: left; }
+  .form .del { grid-column: 1 / -1; justify-self: end; color: #ff8d8d; }
+  .death { display: flex; align-items: center; gap: 5px; margin-bottom: 6px; color: var(--dim); }
+  .death > span:first-child { width: 60px; }
+  .death input { appearance: none; width: 15px; height: 15px; border: 1px solid var(--dim); border-radius: 999px; }
+  .death input:checked { background: var(--acc); border-color: var(--acc); }
+  #abilities { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  #abilities > div { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 0; padding: 6px; font-size: 11px; color: var(--dim); }
+  #abilities input[type=number] { width: 100%; border: 0; background: none; font-size: 13px; }
+  #abilities .mod { width: 100%; font-size: 18px; }
+  #abilities .salv { display: flex; align-items: center; gap: 4px; width: 100%; }
+  #abilities .salv button { flex: 1; min-width: 0; padding: 3px 0; font-size: 11px; }
+  .skill { display: flex; gap: 4px; margin-bottom: 3px; }
+  .skill button { flex: 1; text-align: left; }
+  .backup { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 6px; }
+  .backup select { flex: 1; min-width: 0; }
+  .backup textarea { width: 100%; font: 11px monospace; }
+  .owl { font-size: 10px; color: var(--acc); }
+  .slot { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin-bottom: 6px; }
+  .slot > span:first-child { width: 26px; color: var(--dim); }
+  .slot input { width: 16px; height: 16px; }
+  #slotMax { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 6px 0; }
+  #slotMax input { width: 44px; }
+  #dcBonus, #atkBonus { width: 48px; }
+  .lore { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+  .lore label { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--dim); min-width: 0; }
+  .lore input, .lore textarea { width: 100%; }
+  .lore .wide { grid-column: 1 / -1; }
+  #hdEdit { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; align-items: center; margin: 6px 0; }
+  .group > summary { font-size: 13px; color: var(--txt); }
+  .group[open] > summary { margin-bottom: 9px; }
+  .sub { border-top: 1px solid var(--line-soft); padding: 8px 0 0; margin-bottom: 8px; }
+  .step { display: grid; grid-template-columns: 1fr 30px 44px 30px; gap: 4px; align-items: center; text-align: center; margin-bottom: 5px; }
+  .step span { text-align: left; }
+  #visDark { width: 56px; }
+  .ver { display: block; margin-top: 8px; color: var(--dim); }
+  button:focus-visible, summary:focus-visible, input:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
 </style>
 <main>
 <div id="msg">Carregando...</div>
@@ -132,30 +859,62 @@
 <footer><details open><summary>Últimas rolagens</summary><div id="log"></div></details></footer>
 <template id="tpl">
 <header id="hud">
-<div class="row top"><input id="name" placeholder="Nome do personagem"><label>Nível <input id="level" type="number" min="1" max="20"></label></div>
-<div class="stats">
-  <div class="hp"><small>HP</small><input id="hp" type="number" min="0" aria-label="HP atual">/<input id="hpmax" type="number" min="0" aria-label="HP máximo"><label>+ <input id="hptemp" type="number" min="0" aria-label="HP temporário"> temp.</label><div class="bar"><i id="hpbar"></i></div></div>
-  <div class="shield"><small>CA</small><input id="ac" type="number" aria-label="CA"></div>
-  <div><small>Prof.</small><b id="prof"></b></div>
-  <div><small>Perc.</small><b id="perc" title="Percepção passiva"></b></div>
-</div>
-<div class="row">
-  <div class="seg" id="mode"><button data-mode="">Normal</button><button data-mode="adv">Vantagem</button><button data-mode="dis">Desvant.</button></div>
-  <button id="init"></button>
-</div>
-<div class="row chips"><label><input id="inspiration" type="checkbox"> Inspiração</label><label class="gm"><input id="secret" type="checkbox"> Rolagem secreta</label></div>
-<nav><button data-tab="combat">Combate</button><button data-tab="res">Recursos</button><button data-tab="tests">Testes</button><button data-tab="lore">Lore</button><button data-tab="info">Ajustes</button></nav>
+  <div class="row top">
+    <input id="name" placeholder="Nome do personagem">
+    <label>Nível <input id="level" type="number" min="1" max="20"></label>
+  </div>
+  <div class="meta-strip">
+    <div class="chips">
+      <label><input id="inspiration" type="checkbox"> ★ Inspiração</label>
+      <label class="gm"><input id="secret" type="checkbox"> Segredo</label>
+    </div>
+    <span>Prof. <b id="prof"></b></span>
+    <span>· Perc. <b id="perc" title="Percepção passiva"></b></span>
+    <button id="init" type="button"></button>
+  </div>
+  <div class="vitals">
+    <div class="box-stat"><small>CA</small><input id="ac" type="number" aria-label="CA"></div>
+    <div class="orb">
+      <div class="orb-fill" id="hpbar"></div>
+      <div class="orb-hp"><input id="hp" type="number" min="0" aria-label="HP atual"></div>
+      <div class="orb-sub">de <span id="hpmaxLabel"></span></div>
+      <div class="orb-temp">+<input id="hptemp" type="number" min="0" aria-label="HP temporário"> temp.</div>
+      <input id="hpmax" type="number" min="0" aria-label="HP máximo" hidden>
+    </div>
+    <div class="box-stat"><small>CD</small><b id="spellDcHud">–</b></div>
+  </div>
+  <div class="hp-actions">
+    <button id="btnDmg" type="button">Dano</button>
+    <input id="hpDelta" type="number" min="1" value="5" aria-label="Valor de dano ou cura">
+    <button id="btnHeal" type="button">Cura</button>
+  </div>
+  <div id="hudSlots" class="hud-slots"></div>
+  <div class="row">
+    <div class="seg" id="mode">
+      <button data-mode="dis" type="button">Desvantagem</button>
+      <button data-mode="" type="button">Normal</button>
+      <button data-mode="adv" type="button">Vantagem</button>
+    </div>
+  </div>
+  <nav>
+    <button data-tab="combat">Combate</button>
+    <button data-tab="res">Recursos</button>
+    <button data-tab="tests">Testes</button>
+    <button data-tab="lore">Lore</button>
+    <button data-tab="info">Ajustes</button>
+  </nav>
 </header>
 <section data-pane="combat">
-  <h3>Ataques e magias</h3>
   <div id="actions"></div>
   <button id="addAction">+ Adicionar</button>
-  <h3>Outros dados</h3>
-  <div class="row"><input id="dice" placeholder="ex.: 1d8+3"><button id="rollDice">Rolar</button></div>
+  <div class="dice-bar">
+    <input id="dice" placeholder="ex.: 1d8+3">
+    <button id="rollDice">Rolar</button>
+  </div>
   <details class="box group" data-k="morte"><summary>Resistência contra a morte</summary>
-  <div class="death"><span>Sucessos</span><span id="death-success"></span></div>
-  <div class="death"><span>Falhas</span><span id="death-fail"></span></div>
-  <button id="rollDeath">Rolar resistência contra a morte</button>
+    <div class="death"><span>Sucessos</span><span id="death-success"></span></div>
+    <div class="death"><span>Falhas</span><span id="death-fail"></span></div>
+    <button id="rollDeath">Rolar resistência contra a morte</button>
   </details>
 </section>
 <section data-pane="res">
@@ -172,16 +931,16 @@
   <h3>Habilidades</h3>
   <div id="resources"></div>
   <button id="addResource">+ Adicionar habilidade</button>
-<label class="row" style="margin-top:14px"><input id="caster" type="checkbox"> O personagem é conjurador</label>
+  <label class="row" style="margin-top:14px"><input id="caster" type="checkbox"> O personagem é conjurador</label>
   <div id="casterBox">
-  <h3>Espaços de magia <span>marcados = disponíveis</span></h3>
-  <div id="slots"></div>
-  <details class="box" id="slotBox"><summary>Editar espaços</summary><div id="slotMax"></div><button id="wizard">Preencher como mago (pelo nível)</button></details>
-  <h3>Conjuração</h3>
-  <div class="row"><select id="castAbility" aria-label="Atributo de conjuração"><option value="">Atributo de conjuração</option><option value="int">Inteligência</option><option value="sab">Sabedoria</option><option value="car">Carisma</option></select></div>
-  <div class="row"><span>CD das magias <b id="spellDc"></b></span><label>Extra <input id="dcBonus" type="number"></label></div>
-  <div class="row"><span>Ataque mágico <b id="spellAtk"></b></span><label>Extra <input id="atkBonus" type="number"></label></div>
-  <div class="row"><input id="castNote" placeholder="Origem dos extras (ex.: varinha +1)" style="width:100%"></div>
+    <h3>Espaços de magia <span>marcados = disponíveis</span></h3>
+    <div id="slots"></div>
+    <details class="box" id="slotBox"><summary>Editar espaços</summary><div id="slotMax"></div><button id="wizard">Preencher como mago (pelo nível)</button></details>
+    <h3>Conjuração</h3>
+    <div class="row"><select id="castAbility" aria-label="Atributo de conjuração"><option value="">Atributo de conjuração</option><option value="int">Inteligência</option><option value="sab">Sabedoria</option><option value="car">Carisma</option></select></div>
+    <div class="row"><span>CD das magias <b id="spellDc"></b></span><label>Extra <input id="dcBonus" type="number"></label></div>
+    <div class="row"><span>Ataque mágico <b id="spellAtk"></b></span><label>Extra <input id="atkBonus" type="number"></label></div>
+    <div class="row"><input id="castNote" placeholder="Origem dos extras (ex.: varinha +1)" style="width:100%"></div>
   </div>
 </section>
 <section data-pane="tests">
@@ -191,42 +950,42 @@
   <div id="skills"></div>
 </section>
 <section data-pane="lore"><div id="lore" style="margin-top:10px"></div></section>
-
 <section data-pane="info">
-<details class="box group" data-k="token" open><summary>Token e acesso</summary>
-<label><input id="hidden" type="checkbox"> Ocultar ficha</label>
-<label class="gm"><input id="tokenHide" type="checkbox"> Só o mestre vê o token</label>
-<label class="gm">Dono <select id="owner"></select></label>
-</details>
-<div id="visionBox">
-<details class="box group" data-k="visao"><summary>Visão e luz</summary>
-<label class="row"><input id="visOn" type="checkbox"> A ficha controla a visão deste token</label>
-<label class="row">Visão no escuro (m, 0 = só o próprio quadrado) <input id="visDark" type="number" min="0" step="1.5"></label>
-<label class="row">Luz que carrega <select id="visLight"></select></label>
-<label class="row"><input id="visCego" type="checkbox"> Cego (desativa a visão)</label>
-<label class="row gm"><input id="visNight" type="checkbox"> Cena no escuro (vale para todos)</label>
-<div class="step" id="coneRow" hidden><span>Direção do cone</span><button id="visDirMenos" aria-label="Girar para a esquerda">−</button><b id="visDir"></b><button id="visDirMais" aria-label="Girar para a direita">+</button></div>
-<details class="sub" data-k="icone"><summary>Ajustar ícone da luz</summary><div class="row"><button id="visImg">Escolher imagem</button><button id="visImgDef">Chama padrão</button></div>
-<div class="step"><span>Tamanho</span><button id="visTamMenos" aria-label="Diminuir o tamanho">−</button><b id="visTam"></b><button id="visTamMais" aria-label="Aumentar o tamanho">+</button></div>
-<div class="step"><span>Horizontal</span><button id="visDxMenos" aria-label="Mover para a esquerda">−</button><b id="visDx"></b><button id="visDxMais" aria-label="Mover para a direita">+</button></div>
-<div class="step"><span>Vertical</span><button id="visDyMenos" aria-label="Mover para cima">−</button><b id="visDy"></b><button id="visDyMais" aria-label="Mover para baixo">+</button></div>
-<button id="visPos">Tamanho e posição padrão</button></details>
-<details id="luzBox" class="sub"><summary>Criar ou apagar tipos de luz</summary>
-      <label class="row">Nome <input id="luzNome" maxlength="30"></label>
-      <label class="row">Luz plena (m) <input id="luzPlena" type="number" min="0" step="1.5"></label>
-      <label class="row">Penumbra além da plena (m) <input id="luzPen" type="number" min="0" step="1.5"></label>
-      <label class="row">Ângulo do cone (graus, 360 = círculo) <input id="luzAng" type="number" min="10" max="360" step="5" value="360"></label>
-      <div class="row"><button id="luzSalvar">Salvar tipo</button><button id="luzApagar">Apagar o selecionado</button></div>
+  <details class="box group" data-k="token" open><summary>Token e acesso</summary>
+    <label><input id="hidden" type="checkbox"> Ocultar ficha</label>
+    <label class="gm"><input id="tokenHide" type="checkbox"> Só o mestre vê o token</label>
+    <label class="gm">Dono <select id="owner"></select></label>
+  </details>
+  <div id="visionBox">
+    <details class="box group" data-k="visao"><summary>Visão e luz</summary>
+      <label class="row"><input id="visOn" type="checkbox"> A ficha controla a visão deste token</label>
+      <label class="row">Visão no escuro (m, 0 = só o próprio quadrado) <input id="visDark" type="number" min="0" step="1.5"></label>
+      <label class="row">Luz que carrega <select id="visLight"></select></label>
+      <label class="row"><input id="visCego" type="checkbox"> Cego (desativa a visão)</label>
+      <label class="row gm"><input id="visNight" type="checkbox"> Cena no escuro (vale para todos)</label>
+      <div class="step" id="coneRow" hidden><span>Direção do cone</span><button id="visDirMenos" aria-label="Girar para a esquerda">−</button><b id="visDir"></b><button id="visDirMais" aria-label="Girar para a direita">+</button></div>
+      <details class="sub" data-k="icone"><summary>Ajustar ícone da luz</summary><div class="row"><button id="visImg">Escolher imagem</button><button id="visImgDef">Chama padrão</button></div>
+        <div class="step"><span>Tamanho</span><button id="visTamMenos" aria-label="Diminuir o tamanho">−</button><b id="visTam"></b><button id="visTamMais" aria-label="Aumentar o tamanho">+</button></div>
+        <div class="step"><span>Horizontal</span><button id="visDxMenos" aria-label="Mover para a esquerda">−</button><b id="visDx"></b><button id="visDxMais" aria-label="Mover para a direita">+</button></div>
+        <div class="step"><span>Vertical</span><button id="visDyMenos" aria-label="Mover para cima">−</button><b id="visDy"></b><button id="visDyMais" aria-label="Mover para baixo">+</button></div>
+        <button id="visPos">Tamanho e posição padrão</button>
+      </details>
+      <details id="luzBox" class="sub"><summary>Criar ou apagar tipos de luz</summary>
+        <label class="row">Nome <input id="luzNome" maxlength="30"></label>
+        <label class="row">Luz plena (m) <input id="luzPlena" type="number" min="0" step="1.5"></label>
+        <label class="row">Penumbra além da plena (m) <input id="luzPen" type="number" min="0" step="1.5"></label>
+        <label class="row">Ângulo do cone (graus, 360 = círculo) <input id="luzAng" type="number" min="10" max="360" step="5" value="360"></label>
+        <div class="row"><button id="luzSalvar">Salvar tipo</button><button id="luzApagar">Apagar o selecionado</button></div>
+      </details>
+      <button id="visInfo" class="gm">Mostrar o que o Smoke gravou</button>
+      <pre id="visOut" style="white-space:pre-wrap;word-break:break-all;user-select:text"></pre>
     </details>
-<button id="visInfo" class="gm">Mostrar o que o Smoke gravou</button>
-<pre id="visOut" style="white-space:pre-wrap;word-break:break-all;user-select:text"></pre>
-</details>
-</div>
-<details class="box group" data-k="som"><summary>Som</summary>
-<label class="row">Volume dos efeitos <input id="vol" type="range" min="0" max="100"></label>
-</details>
-<div id="backup"></div>
-  <small class="ver">Ficha versão 5.18.0</small>
+  </div>
+  <details class="box group" data-k="som"><summary>Som</summary>
+    <label class="row">Volume dos efeitos <input id="vol" type="range" min="0" max="100"></label>
+  </details>
+  <div id="backup"></div>
+  <small class="ver">Ficha versão 5.21.0</small>
 </section>
 </template>
 <script type="module">
@@ -237,21 +996,19 @@ const { LUZES, AMBIENTE, MINHAS, tiposDeLuz } = await import(`./visao.js?t=${Dat
 
 const ABILITIES = { for: "Força", des: "Destreza", con: "Constituição", int: "Inteligência", sab: "Sabedoria", car: "Carisma" };
 const SKILLS = [["Acrobacia","des"],["Adestrar Animais","sab"],["Arcanismo","int"],["Atletismo","for"],["Atuação","car"],["Enganação","car"],["Furtividade","des"],["História","int"],["Intimidação","car"],["Intuição","sab"],["Investigação","int"],["Medicina","sab"],["Natureza","int"],["Percepção","sab"],["Persuasão","car"],["Prestidigitação","des"],["Religião","int"],["Sobrevivência","sab"]];
+const ROMAN = ["", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"];
 const $ = (id) => document.getElementById(id);
 const sign = (n) => (n >= 0 ? `+${n}` : `${n}`);
 const die = (sides) => 1 + Math.floor(Math.random() * sides);
 const KEY = "com.exemplo.ficha/sheet";
 const blank = () => ({ name: "", level: 1, hp: 10, hpmax: 10, ac: 10, scores: {}, saves: {}, skills: {}, actions: [], bag: [], coins: {}, lit: "", resources: [], slots: {}, hd: {}, hptemp: 0, inspiration: false, lore: {}, casting: { ability: "", dc: 0, atk: 0, note: "" }, death: { success: 0, fail: 0 }, hidden: false, owner: "" });
 const HP_KEY = "com.owl-trackers/trackers";
-// Número do Owl Trackers chamado CA (ou AC)
 const isAc = (t) => ["ca", "ac"].includes(t.name?.trim().toLowerCase());
 const acTracker = (list) => (Array.isArray(list) ? list.find(isAc) ?? null : null);
-// Barra de vida do Owl Trackers: só a barra chamada HP
 function hpBar(list) {
   if (!Array.isArray(list)) return null;
   return list.find((t) => t.variant === "value-max" && t.name?.trim().toLowerCase() === "hp") ?? null;
 }
-// Ligação por nome: ignora maiúsculas e acentos. Vale para Number ou Bar do Owl Trackers
 const norm = (v) => String(v ?? "").normalize("NFD").replace(/\p{M}/gu, "").trim().toLowerCase();
 function linked(list, name) {
   const key = norm(name);
@@ -259,7 +1016,6 @@ function linked(list, name) {
   return list.find((t) => ["value", "value-max"].includes(t.variant) && norm(t.name) === key) ?? null;
 }
 const slotName = (level) => `Magia ${level}`;
-// o que vem do Owl vale sobre o que está salvo na ficha
 function pull(entry, t) {
   if (!t) return;
   if (t.variant === "value-max") entry.max = Math.max(0, Number(t.max) || 0);
@@ -271,34 +1027,30 @@ function push(entry, t) {
   t.value = entry.current;
   if (t.variant === "value-max") t.max = entry.max;
 }
-// Conjurador completo (PHB 2014): espaços de 1º a 9º por nível
 const WIZARD = ["2","3","42","43","432","433","4331","4332","43331","43332","433321","433321","4333211","4333211","43332111","43332111","433321111","433331111","433332111","433332211"];
-let owl = []; // trackers do token mostrado
+let owl = [];
 let slotsOpen = false;
-// magias conjuradas e ainda não resolvidas (sobrevive ao redesenho da ficha)
 const casts = new Map();
 let tokenId = "";
 const openActions = new Set();
 const clone = (v) => JSON.parse(JSON.stringify(v));
 let sheet, save, isGM, me, lastId = null, signature = "";
-let labels = []; // atualizam os bônus nos botões
+let labels = [];
 let backupOpen = true;
 const groups = new Map();
-let mode = "", tab = "combat", secret = false; // sobrevivem ao redesenho da ficha
-const SAVES_KEY = "ficha-saves"; // fichas salvas neste navegador
+let mode = "", tab = "combat", secret = false;
+const SAVES_KEY = "ficha-saves";
 
 const mod = (a) => Math.floor(((sheet.scores[a] ?? 10) - 10) / 2);
-// PHB 2014: ataque = proficiência + mod.; CD = 8 + o mesmo. "Extra" soma itens e outros livros.
 const spellBase = () => (sheet.casting.ability ? prof() + mod(sheet.casting.ability) : null);
 const spellAttack = () => (spellBase() === null ? null : spellBase() + sheet.casting.atk);
 const spellDc = () => (spellBase() === null ? null : 8 + spellBase() + sheet.casting.dc);
 const DICE = [6, 8, 10, 12];
 const level = () => Math.min(20, Math.max(1, Math.trunc(sheet.level) || 1));
-// Dados por tipo: { n: total, used: gastos }. Sem configuração, um só tipo que acompanha o nível.
 function hdData() {
   const hd = sheet.hd ?? {};
   if (hd.n) return { n: { ...hd.n }, used: { ...hd.used } };
-  const d = hd.die ?? 8; // fichas da versão anterior
+  const d = hd.die ?? 8;
   return { n: { [d]: level() }, used: { [d]: hd.used ?? 0 } };
 }
 const hdLeft = (hd, d) => Math.max(0, (hd.n[d] ?? 0) - (hd.used[d] ?? 0));
@@ -328,8 +1080,6 @@ const prof = () => 2 + Math.floor((Math.max(1, sheet.level) - 1) / 4);
 const saveBonus = (a) => mod(a) + (sheet.saves[a] ? prof() : 0);
 const skillBonus = ([name, a]) => mod(a) + prof() * (sheet.skills[name] ?? 0);
 
-// Cada ficha renderizada tem o próprio salvamento, preso ao seu token.
-// O Owl Trackers só é alterado quando o HP ou a CA foram editados na ficha.
 function saver(id, data) {
   let timer, changed = {};
   const schedule = (field) => {
@@ -364,30 +1114,53 @@ async function write(id, data, changed = {}) {
   }
 }
 
-// HP máximo nunca negativo; HP atual entre 0 e o máximo
 function clampHp(data) {
   data.hpmax = Math.max(0, Number(data.hpmax) || 0);
   data.hp = Math.min(Math.max(0, Number(data.hp) || 0), data.hpmax);
   return data;
 }
 
+function renderHudSlots() {
+  const host = $("hudSlots");
+  if (!host) return;
+  const active = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((n) => sheet.slots?.[n]?.max > 0).slice(0, 3);
+  if (!active.length) return host.replaceChildren();
+  host.replaceChildren(...active.map((n) => {
+    const slot = sheet.slots[n];
+    const grp = el("div", { className: "hud-slot-grp" });
+    grp.append(el("b", { textContent: ROMAN[n] }));
+    for (let i = 0; i < Math.min(slot.max, 6); i++) {
+      const on = i < slot.current;
+      grp.append(el("button", {
+        type: "button",
+        className: `slot-dot${on ? " on" : ""}`,
+        title: `${n}º nível (${slot.current}/${slot.max})`,
+        onclick: () => { slot.current = on ? i : i + 1; renderSlots(); save(`s:${n}`); },
+      }));
+    }
+    return grp;
+  }));
+}
+
 function update() {
   labels.forEach(([node, text]) => (node.textContent = text()));
   renderHd();
-  $("spellDc").textContent = spellDc() ?? "–";
+  const dc = spellDc();
+  $("spellDc").textContent = dc ?? "–";
+  if ($("spellDcHud")) $("spellDcHud").textContent = dc ?? "–";
   $("spellAtk").textContent = spellAttack() === null ? "–" : sign(spellAttack());
   $("prof").textContent = sign(prof());
   $("perc").textContent = 10 + skillBonus(["Percepção", "sab"]);
-  const ratio = sheet.hpmax ? sheet.hp / sheet.hpmax : 0;
-  Object.assign($("hpbar").style, { width: `${ratio * 100}%`, background: ratio > 0.5 ? "#5ac98a" : ratio > 0.25 ? "#e0b64a" : "#e06262" });
+  if ($("hpmaxLabel")) $("hpmaxLabel").textContent = sheet.hpmax;
+  const ratio = sheet.hpmax ? Math.max(0, Math.min(1, sheet.hp / sheet.hpmax)) : 0;
+  $("hpbar").style.height = `${ratio * 100}%`;
+  renderHudSlots();
 }
 
-// Avisos aparecem só para quem clicou e não entram no histórico
 function warn(text) {
   return OBR.broadcast.sendMessage("com.exemplo.ficha/warn", text, { destination: "LOCAL" });
 }
 
-// [dados] + mod. = total
 function formatRoll(dice, bonus, total, minus = []) {
   const parts = [];
   if (dice.length) parts.push(`[${dice.join(", ")}]`);
@@ -398,12 +1171,10 @@ function formatRoll(dice, bonus, total, minus = []) {
 
 async function send(text) {
   const message = `${sheet.name || "Personagem"} · ${text}`;
-  // rolagem secreta: notificação e histórico só para o mestre
   const destination = isGM && secret ? "LOCAL" : "ALL";
   await OBR.broadcast.sendMessage("com.exemplo.ficha/roll", message, { destination });
 }
 
-// Liga com a extensão de iniciativa (SIT), gravando no token
 async function toToken(change) {
   try {
     await OBR.scene.items.updateItems([tokenId], (items) => items.forEach(change));
@@ -413,7 +1184,6 @@ async function toToken(change) {
   }
 }
 
-// Põe (ou renova) o efeito na tabela de iniciativa, se tiver duração
 function addEffect(source, fallback) {
   if (!source.rounds) return;
   toToken((item) => {
@@ -442,7 +1212,6 @@ function showDeathMarks() {
   }
 }
 
-// D&D 5e 2014: 10+ é sucesso, 1 natural são duas falhas, 20 natural recupera 1 HP
 function deathSave() {
   if (sheet.hp > 0) return warn("Só se rola resistência contra a morte com 0 HP.");
   if (sheet.death.fail >= 3) return warn("O personagem já tem 3 falhas.");
@@ -471,9 +1240,6 @@ function deathSave() {
   send(`Resistência contra a morte${tag}: ${formatRoll(rolls, 0, value)} · ${outcome}`);
 }
 
-// Aceita somas como 1d8+2d6+3. No crítico, dobra a quantidade de dados.
-// Com vantagem ou desvantagem, cada grupo somado rola ao menos 2 dados e vale só o maior ou o menor
-// (no crítico, duas vezes). Dados subtraídos são sempre somados entre si.
 function rollDice(expression, crit = false, mode = "") {
   const text = String(expression).replace(/\s/g, "").toLowerCase();
   if (!/^(\d{0,2}d\d{1,3}|\d{1,3})([+-](\d{0,2}d\d{1,3}|\d{1,3}))*$/.test(text)) return null;
@@ -506,7 +1272,6 @@ function announceDice(label, expression, crit, type) {
 const openNotes = new Set();
 const bagItem = (action) => sheet.bag.find((b) => b.id === action.item);
 
-// Tira 1 do item ligado ao ataque; devolve false se acabou
 function spendItem(action) {
   const item = bagItem(action);
   if (!item) return true;
@@ -516,8 +1281,7 @@ function spendItem(action) {
   return true;
 }
 
-let luzesMesa = LUZES; // inclui os tipos de luz criados na mesa
-// sem escolha feita, o nome do item sugere a luz (Tocha, Vela, Lampião...)
+let luzesMesa = LUZES;
 const itemLight = (item) => item.light ?? Object.keys(LUZES).find((k) => k !== "nenhuma" && norm(item.name).startsWith(norm(LUZES[k][0].split(" ")[0]))) ?? "";
 const isLit = (item) => sheet.lit === item.id && sheet.vision?.on === true && sheet.vision.luz === itemLight(item);
 
@@ -539,7 +1303,7 @@ function renderBag() {
     qty.style.cssText = "width:52px;text-align:center";
     const light = itemLight(item), lit = Boolean(light) && isLit(item);
     const use = el("button", { textContent: lit ? "Apagar" : "Usar", disabled: !lit && item.qty <= 0, onclick: () => {
-      if (lit) { // apagar a luz não devolve nem gasta item
+      if (lit) {
         setLight("nenhuma", "");
         send(`apaga ${item.name || "a luz"}`);
         renderBag(); save();
@@ -576,13 +1340,12 @@ function renderBag() {
       select.onchange = () => { item.light = select.value; renderBag(); save(); };
       box.append(field("Ao usar, acende", select, true));
       box.append(note, el("button", { textContent: "Apagar item", onclick: () => {
-        if (isLit(item)) setLight("nenhuma", ""); // apagar o item também apaga a luz dele
+        if (isLit(item)) setLight("nenhuma", "");
         sheet.bag = sheet.bag.filter((b) => b !== item);
         for (const a of sheet.actions) if (a.item === item.id) a.item = "";
         renderBag(); renderActions(); save();
       } }));
     }
-    // quem só pode ler a ficha não usa nem altera a mochila
     if (!isGM && sheet.owner !== me) box.querySelectorAll("input, select, button").forEach((n) => (n.disabled = true));
     return box;
   }));
@@ -609,11 +1372,10 @@ function buildBag() {
 function renderActions() {
   $("actions").replaceChildren(...sheet.actions.map((action) => {
     const key = `${tokenId}:${action.id}`;
-    const state = casts.get(key); // o que ainda pode ser rolado desta conjuração
+    const state = casts.get(key);
     const hits = () => Math.min(20, Math.max(1, Math.trunc(Number(action.hits)) || 1));
     const attack = () => {
       const text = action.bonus.trim();
-      // magia sem bônus escrito (ou com "magia") usa o ataque mágico da ficha
       const bonus = norm(text) === "magia" || (!text && action.slot) ? spellAttack() : text ? Number(text) : NaN;
       if (bonus === null) return warn("Escolha o atributo de conjuração na aba Recursos.");
       if (Number.isNaN(bonus)) return warn("Preencha o bônus de ataque com um número, como 5, ou com a palavra magia.");
@@ -624,7 +1386,6 @@ function renderActions() {
     const damage = (crit) => {
       if (!announceDice(action.name, action.dice, crit, action.type)) return;
       if (!action.slot) return;
-      // cada rolagem de dano gasta um dos ataques; no último, encerra a conjuração
       if (state.dmg > 1) casts.set(key, { ...state, dmg: state.dmg - 1 });
       else casts.delete(key);
       renderActions();
@@ -697,7 +1458,6 @@ function showHp() {
   update();
 }
 
-// PHB 2014: dado de vida + mod. de Constituição (mínimo 0 por dado)
 function spendHitDie(d) {
   const hd = hdData();
   if (!hdLeft(hd, d)) return warn(`Sem dados de vida d${d} disponíveis.`);
@@ -722,7 +1482,6 @@ function slotSelect(item, changed) {
   return select;
 }
 
-// gasta 1 espaço do nível; avisa e não faz nada se não houver
 function spendSlot(n) {
   const slot = sheet.slots[n];
   if (!slot?.current) { warn(`Sem espaços de magia de ${n}º nível.`); return false; }
@@ -755,18 +1514,17 @@ function renderSlots() {
     rows.push(row);
   }
   $("slots").replaceChildren(...(rows.length ? rows : [el("small", { textContent: "Nenhum espaço configurado." })]));
-  renderResources(); // as habilidades mostram quantos espaços restam
+  renderHudSlots();
+  renderResources();
 }
 
 function setSlot(n, max) {
   const old = sheet.slots[n] ?? { max: 0, current: 0 };
   const value = Math.min(20, Math.max(0, Math.trunc(max) || 0));
-  // mantém a quantidade já gasta
   sheet.slots[n] = { max: value, current: Math.max(0, value - (old.max - old.current)) };
   save(`s:${n}`);
 }
 
-// gasta o uso (ou o espaço) e, se houver dado, rola na mesma mensagem
 function useResource(r, set) {
   const roll = r.dice?.trim() ? rollDice(r.dice, false, mode) : null;
   if (r.dice?.trim() && !roll) return warn("Use o formato 2d6+3.");
@@ -815,7 +1573,7 @@ function renderResources() {
     box.ontoggle = () => (box.open ? openActions.add(r.id) : openActions.delete(r.id));
     const name = el("input", { value: r.name, placeholder: "Nome (igual ao do Owl para ligar)" });
     name.oninput = () => { r.name = name.value; show(); save(); };
-    name.onchange = () => setTimeout(refresh, 600); // puxa o valor do tracker recém-ligado
+    name.onchange = () => setTimeout(refresh, 600);
     const max = el("input", { type: "number", min: 0, value: r.max });
     max.oninput = () => {
       const value = Math.max(0, Math.trunc(Number(max.value)) || 0);
@@ -823,7 +1581,7 @@ function renderResources() {
       r.max = value;
       show(); save(`r:${r.id}`);
     };
-    max.onchange = () => renderResources(); // mostra ou esconde o contador
+    max.onchange = () => renderResources();
     const rest = el("select");
     rest.append(new Option("Recupera no descanso curto ou longo", "short"), new Option("Recupera só no descanso longo", "long"), new Option("Não recupera com descanso", "none"));
     rest.value = r.rest;
@@ -858,11 +1616,10 @@ function rest(long) {
   if (long) {
     if (sheet.hp < 1) return warn("Para o descanso longo é preciso ter ao menos 1 HP.");
     sheet.hp = sheet.hpmax;
-    sheet.hptemp = 0; // HP temporário acaba no descanso longo
+    sheet.hptemp = 0;
     $("hptemp").value = 0;
     save("hptemp");
     sheet.death = { success: 0, fail: 0 };
-    // recupera metade do total de dados (mínimo 1), começando pelos maiores
     const hd = hdData();
     let back = Math.max(1, Math.floor(DICE.reduce((sum, d) => sum + (hd.n[d] ?? 0), 0) / 2));
     for (const d of [...DICE].reverse()) {
@@ -918,14 +1675,12 @@ function buildResources() {
   $("slotBox").ontoggle = () => (slotsOpen = $("slotBox").open);
   $("wizard").onclick = () => {
     if (!sheet.casting.ability) { $("castAbility").value = "int"; set("ability", "int"); }
-    // só define d6 se os dados ainda não foram configurados (não apaga multiclasse)
     if (!sheet.hd.n) sheet.hd = { die: 6, used: sheet.hd.used ?? 0 };
     renderHd();
     const table = WIZARD[Math.min(20, Math.max(1, Math.trunc(sheet.level) || 1)) - 1];
     inputs.forEach((input, i) => { input.value = Number(table[i] ?? 0); setSlot(i + 1, Number(input.value)); });
     renderSlots();
   };
-  // sem escolha salva, mostra se já houver atributo ou espaços
   const caster = sheet.caster ?? Boolean(sheet.casting.ability || Object.values(sheet.slots).some((x) => x.max));
   $("caster").checked = caster;
   $("casterBox").hidden = !caster;
@@ -936,7 +1691,6 @@ function buildResources() {
     openActions.add(id);
     renderResources(); save();
   };
-  // dois cliques, para não descansar sem querer
   for (const [id, long] of [["shortRest", false], ["longRest", true]]) {
     const node = $(id), label = node.textContent;
     let armed;
@@ -949,7 +1703,6 @@ function buildResources() {
   }
 }
 
-// [chave, rótulo, tipo]: "s" = linha curta, "t" = texto longo
 const LORE = [
   ["Identidade", [["classe","Classe(s)"],["raca","Raça"],["antecedente","Antecedente"],["alinhamento","Alinhamento"],["jogador","Nome do jogador"],["xp","Pontos de experiência"],["deslocamento","Deslocamento"],["tamanho","Tamanho"]]],
   ["Aparência", [["idade","Idade"],["altura","Altura"],["peso","Peso"],["olhos","Cor dos olhos"],["pele","Cor da pele"],["cabelo","Cor do cabelo"]]],
@@ -982,7 +1735,6 @@ function buildLore() {
   $("hptemp").oninput = () => { sheet.hptemp = Math.max(0, Math.trunc(Number($("hptemp").value)) || 0); save("hptemp"); };
 }
 
-// Converte um save ou arquivo em uma ficha válida (sem dono nem "oculta", que são do token)
 function normalize(raw) {
   const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
   if (!isObject(raw) || !isObject(raw.scores) || !Array.isArray(raw.actions)) return null;
@@ -1049,7 +1801,6 @@ function writeSaves(saves) {
   } catch { return false; }
 }
 
-// Painel de salvar/carregar. Sem "current" (token vazio), mostra só o carregamento.
 function backupPanel(current, load) {
   const status = el("div", { className: "backup" });
   const say = (text) => (status.textContent = text);
@@ -1058,7 +1809,6 @@ function backupPanel(current, load) {
     node.append(...nodes);
     return node;
   };
-  // Botão que exige um segundo clique (o iframe do Owlbear pode bloquear confirm())
   const confirmButton = (label, ready, action) => {
     let armed;
     const node = el("button", { textContent: label });
@@ -1140,7 +1890,6 @@ function backupPanel(current, load) {
       } })));
   }
 
-  // Sobre uma ficha existente, carregar pede confirmação
   const loadButton = current
     ? confirmButton("Carregar", picked, loadSaved)
     : el("button", { textContent: "Carregar", onclick: () => (picked() ? loadSaved() : say("Escolha uma ficha salva.")) });
@@ -1163,7 +1912,6 @@ function el(tag, props = {}) {
   return Object.assign(document.createElement(tag), props);
 }
 
-// campo do formulário "Editar", com o rótulo em cima
 function field(text, control, wide) {
   const label = el("label", { textContent: text, className: wide ? "wide" : "" });
   label.append(control);
@@ -1185,12 +1933,11 @@ function build(players) {
       save(id === "ac" ? "ac" : undefined);
     };
   }
-  // O HP é corrigido só ao terminar de digitar: "2" no meio de "25" não pode reduzir o HP atual
   for (const id of ["hp", "hpmax"]) {
     $(id).value = sheet[id];
     $(id).onchange = () => {
       const valid = $(id).value !== "";
-      $(id).blur(); // permite redesenhar quando os temporários absorverem o dano
+      $(id).blur();
       if (valid) sheet[id] = Number($(id).value);
       clampHp(sheet);
       $("hp").value = sheet.hp;
@@ -1199,6 +1946,26 @@ function build(players) {
       if (valid) save("hp");
     };
   }
+  const applyDelta = (heal) => {
+    const amt = Math.max(0, Math.trunc(Number($("hpDelta").value)) || 0);
+    if (!amt) return;
+    if (heal) {
+      sheet.hp = Math.min(sheet.hpmax, sheet.hp + amt);
+      if (sheet.hp > 0) sheet.death = { success: 0, fail: 0 };
+    } else {
+      const temp = sheet.hptemp || 0;
+      const absorbed = Math.min(temp, amt);
+      sheet.hptemp = temp - absorbed;
+      sheet.hp = Math.max(0, sheet.hp - (amt - absorbed));
+      $("hptemp").value = sheet.hptemp;
+    }
+    showHp();
+    save("hp");
+    if (!heal) save("hptemp");
+  };
+  $("btnDmg").onclick = () => applyDelta(false);
+  $("btnHeal").onclick = () => applyDelta(true);
+
   $("addAction").onclick = () => {
     const id = `${Date.now()}`;
     sheet.actions.push({ id, name: "", bonus: "", dice: "", note: "", type: "" });
@@ -1209,7 +1976,6 @@ function build(players) {
   buildBag();
   buildResources();
   buildLore();
-  // Marcar a caixa N preenche até N; desmarcar apaga dela em diante
   for (const kind of ["success", "fail"]) {
     const boxes = [0, 1, 2].map((i) => el("input", {
       type: "checkbox",
@@ -1226,7 +1992,7 @@ function build(players) {
   $("rollDeath").onclick = deathSave;
   $("hidden").checked = sheet.hidden;
   $("hidden").onchange = () => { sheet.hidden = $("hidden").checked; save(); };
-  if (players.gms?.includes(sheet.owner)) sheet.owner = ""; // o GM escolhido pelo nome é o mesmo que "Só o mestre"
+  if (players.gms?.includes(sheet.owner)) sheet.owner = "";
   $("owner").append(new Option("GM (só o mestre)", ""), ...players.map((p) => new Option(p.name, p.id)));
   if (sheet.owner && !players.some((p) => p.id === sheet.owner)) $("owner").append(new Option("Jogador desconectado", sheet.owner));
   $("owner").value = sheet.owner;
@@ -1254,9 +2020,8 @@ function build(players) {
     row.append(level, button(() => `${sign(skillBonus(skill))}  ${name} (${a.toUpperCase()})`, () => d20(name, skillBonus(skill))));
     $("skills").append(row);
   }
-  labels.push([$("init"), () => `Iniciativa ${sign(mod("des"))}`]);
+  labels.push([$("init"), () => `Init ${sign(mod("des"))}`]);
   $("init").onclick = () => rollInit();
-  // controles de modo, rolagem secreta e abas
   const pick = (selector, key, value) => document.querySelectorAll(selector).forEach((n) => n.classList.toggle("on", n.dataset[key] === value));
   const showTab = () => {
     pick("nav button", "tab", tab);
@@ -1291,7 +2056,7 @@ async function buildVision() {
     select.replaceChildren(...Object.entries(todas).map(([id, [nome, , , angulo = 360]]) => new Option(angulo < 360 ? `${nome} (cone ${angulo}°)` : nome, id)));
     $("coneRow").hidden = !(todas[v.luz]?.[3] < 360);
     select.value = todas[v.luz] ? v.luz : "nenhuma";
-    apagar.disabled = select.disabled || Boolean(LUZES[select.value]); // os tipos do livro ficam
+    apagar.disabled = select.disabled || Boolean(LUZES[select.value]);
   };
   salvar.onclick = async () => {
     const [nome, plena, penumbra] = campos.map((c) => c.value.trim());
@@ -1316,11 +2081,10 @@ async function buildVision() {
   $("visDark").onchange = () => set("escuro", Math.max(0, Number($("visDark").value) || 0));
   select.onchange = async () => { set("luz", select.value); await listar(); };
   $("visImg").onclick = async () => {
-    const id = tokenId; // a seleção pode mudar enquanto a biblioteca está aberta
+    const id = tokenId;
     warn("Abrindo a biblioteca de imagens…");
     try {
       const abrir = (busca) => OBR.assets.downloadImages(false, busca, "PROP");
-      // se o Owlbear recusar a busca ausente, tenta de novo com um espaço
       const imagens = await abrir(undefined).catch((e) => {
         if (!String(e?.error?.message ?? e?.message).includes("defaultSearch")) throw e;
         return abrir(" ");
@@ -1331,7 +2095,6 @@ async function buildVision() {
       const img = { url, mime, width, height };
       v.img = img;
       let visao;
-      // grava só a visão, sobre o que está no token agora (não sobre a ficha de quando o botão foi clicado)
       await OBR.scene.items.updateItems([id], (items) => {
         for (const item of items) {
           visao = { ...v, ...item.metadata[KEY].vision, img };
@@ -1352,7 +2115,6 @@ async function buildVision() {
     }
   };
   $("visImgDef").onclick = () => set("img", undefined);
-  // move só o desenho; a luz continua saindo do centro do token
   const mostrar = [];
   for (const [campo, chave, min, max, padrao] of [["visTam", "tam", 0.2, 3, 0.4], ["visDx", "dx", -3, 3, 0], ["visDy", "dy", -3, 3, 0]]) {
     const atual = () => v[chave] ?? padrao;
@@ -1406,7 +2168,6 @@ async function render() {
   const ac = acTracker(item?.metadata[HP_KEY]);
   const next = JSON.stringify([item?.id, item?.type, data, item?.metadata[HP_KEY], players.map((p) => [p.id, p.name]), item?.visible]);
   if (next === signature) return;
-  // não redesenha enquanto a pessoa digita na ficha do mesmo token
   const typing = document.activeElement?.matches("#sheet input:not([type=checkbox]), #sheet textarea, #msg textarea");
   if (typing && signature.startsWith(`["${item?.id}"`)) return;
   signature = next;
@@ -1438,7 +2199,6 @@ async function render() {
   for (const r of sheet.resources) pull(r, linked(owl, r.name));
   for (let n = 1; n <= 9; n++) {
     const t = linked(owl, slotName(n));
-    // uma Bar no Owl já cria o espaço na ficha
     if (t && (sheet.slots[n] || t.variant === "value-max")) pull((sheet.slots[n] ??= { max: 0, current: 0 }), t);
   }
   save = saver(item.id, sheet);
@@ -1446,21 +2206,19 @@ async function render() {
   const gms = [me, ...players.filter((p) => p.role === "GM").map((p) => p.id)];
   build(isGM ? Object.assign(players.filter((p) => p.role !== "GM"), { gms }) : []);
   buildVision();
-  // lembra quais grupos estão abertos quando a ficha é redesenhada
   document.querySelectorAll("#sheet details[data-k]").forEach((d) => {
     d.open = groups.get(d.dataset.k) ?? d.open;
     d.ontoggle = () => groups.set(d.dataset.k, d.open);
   });
   $("tokenHide").checked = item.visible === false;
   $("tokenHide").onchange = () => { const hide = $("tokenHide").checked; toToken((i) => (i.visible = !hide)); };
-  $("ac").parentElement.querySelector("small").textContent = ac ? "CA · OWL" : "CA"; // mostra se há um tracker ligado
-  $("hp").parentElement.querySelector("small").textContent = bar ? "HP · OWL" : "HP";
+  $("ac").parentElement.querySelector("small").textContent = ac ? "CA · OWL" : "CA";
   const current = sheet, saveCurrent = save;
   $("backup").append(backupPanel(current, (loaded) => {
-    saveCurrent.cancel(); // uma edição pendente não pode sobrescrever a ficha carregada
+    saveCurrent.cancel();
     document.activeElement?.blur();
-    signature = ""; // força redesenhar a ficha
-    write(item.id, { ...current, ...loaded }, { hp: true, ac: true, all: true }); // mantém dono e "oculta" do token
+    signature = "";
+    write(item.id, { ...current, ...loaded }, { hp: true, ac: true, all: true });
   }));
   if (!isGM) document.querySelectorAll("#sheet .gm").forEach((n) => n.remove());
   if (!isGM && !mine) {
@@ -1470,7 +2228,6 @@ async function render() {
   document.querySelector("main").scrollTop = scroll;
 }
 
-// Junta rajadas de eventos (ex.: arrastar tokens): um desenho por vez, sem resultado antigo por cima do novo
 let busy = false, again = false;
 async function refresh() {
   again = true;
@@ -1486,7 +2243,6 @@ async function refresh() {
 }
 
 OBR.onReady(async () => {
-  // janela mais alta, sem passar do tamanho da tela
   OBR.action.setHeight(Math.max(500, Math.min(850, screen.availHeight - 220))).catch(console.error);
   isGM = (await OBR.player.getRole()) === "GM";
   me = OBR.player.id;
@@ -1499,7 +2255,7 @@ OBR.onReady(async () => {
     const novo = JSON.stringify(m[MINHAS] ?? {});
     if (novo === tipos) return;
     tipos = novo;
-    signature = ""; // redesenha para atualizar a lista de luzes
+    signature = "";
     refresh();
   });
   window.addEventListener("storage", showLog);
@@ -1507,3 +2263,5 @@ OBR.onReady(async () => {
   refresh();
 });
 </script>
+index.html
+Exibindo index.html.
