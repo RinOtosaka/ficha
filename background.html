@@ -15,6 +15,47 @@ function notify(key, message) {
   }).catch(console.error);
 }
 
+// Janela de rolagens: até 3 cartões, um por jogador, que somem sozinhos
+const JANELA = "com.exemplo.ficha/rolagens", ALTURA = 104, TEMPO = 8000;
+let cartoes = [], aberta = false, vez = Promise.resolve();
+const prazos = new Map();
+
+function atualizarJanela() {
+  vez = vez.then(async () => {
+    localStorage.setItem("ficha-toasts", JSON.stringify(cartoes));
+    if (!cartoes.length) {
+      if (aberta) await OBR.popover.close(JANELA);
+      aberta = false;
+      return;
+    }
+    const height = cartoes.length * ALTURA;
+    if (aberta) return OBR.popover.setHeight(JANELA, height);
+    const [largura, altura] = await Promise.all([OBR.viewport.getWidth(), OBR.viewport.getHeight()]);
+    await OBR.popover.open({
+      id: JANELA, url: "/ficha/rolagem.html?v=5370", width: 320, height,
+      anchorReference: "POSITION", anchorPosition: { left: largura - 12, top: altura - 72 },
+      transformOrigin: { horizontal: "RIGHT", vertical: "BOTTOM" },
+      disableClickAway: true, hidePaper: true,
+    });
+    aberta = true;
+  }).catch((erro) => { // sem a janela, volta para a notificação comum
+    console.error(erro);
+    aberta = false;
+    const ultimo = cartoes.at(-1);
+    if (ultimo) notify(ultimo.key, ultimo.text);
+  });
+}
+
+function mostrarRolagem(key, text) {
+  cartoes = [...cartoes.filter((c) => c.key !== key), { key, text }].slice(-3);
+  clearTimeout(prazos.get(key));
+  prazos.set(key, setTimeout(() => {
+    cartoes = cartoes.filter((c) => c.key !== key);
+    atualizarJanela();
+  }, TEMPO));
+  atualizarJanela();
+}
+
 // HP temporário: o dano na barra HP sai primeiro dos temporários.
 // Só o navegador do mestre faz a conta, para não descontar duas vezes.
 const SHEET = "com.exemplo.ficha/sheet", OWL = "com.owl-trackers/trackers";
@@ -65,7 +106,7 @@ OBR.onReady(async () => {
       const log = JSON.parse(localStorage.getItem("ficha-log") ?? "[]");
       localStorage.setItem("ficha-log", JSON.stringify([message, ...log].slice(0, 15)));
     } catch {}
-    notify(e.connectionId, message);
+    mostrarRolagem(e.connectionId, message);
   });
 });
 </script>

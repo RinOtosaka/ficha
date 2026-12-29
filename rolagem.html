@@ -1,0 +1,57 @@
+<!doctype html>
+<meta charset="utf-8">
+<link href="https://fonts.googleapis.com/css2?family=Marcellus&display=swap" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; overflow: hidden; background: #0f0e0b; color: #f3ead3; font: 12px/1.3 "Marcellus", Georgia, serif; }
+  #list { height: 100%; display: flex; flex-direction: column; justify-content: flex-end; }
+  article { height: 104px; flex: none; display: flex; align-items: center; gap: 12px; padding: 10px 12px; background: #171510; border: 1px solid #6b5628; }
+  .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .info > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .info small { color: #9e947d; }
+  .info strong { font-weight: 400; font-size: 16px; color: #d4af5a; }
+  .info span { font-size: 13px; }
+  .info .texto { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+  .total { flex: none; width: 76px; height: 76px; border-radius: 999px; display: grid; place-items: center; font-size: 34px; background: #2a0c0a; box-shadow: inset 0 0 0 2px #0f0e0b, inset 0 0 0 4px #9c1410, inset 0 0 0 5px #6b5628; }
+  article.crit { border-color: #d4af5a; }
+  .crit .total { background: #d4af5a; color: #171510; }
+  .crit .info em { color: #d4af5a; }
+  article.falha { border-color: #b84038; }
+  .falha .total { background: #b30f12; }
+  .falha .info em { color: #ff8d8d; }
+  em { font-style: normal; color: #9e947d; }
+</style>
+<div id="list"></div>
+<script>
+const novo = (tag, texto, classe) => Object.assign(document.createElement(tag), { textContent: texto, className: classe || "" });
+
+// "Nome · Rolagem: [dados] + mod. = total · extra"
+function cartao({ text }) {
+  const corte = text.indexOf(" · ");
+  const nome = text.slice(0, corte), resto = text.slice(corte + 3);
+  const rolagem = /^(.*?): (.*?) = (-?\d+)(.*)$/s.exec(resto);
+  const card = document.createElement("article"), info = novo("div", "", "info");
+  info.append(novo("small", nome));
+  card.append(info);
+  if (!rolagem) { // conjuração ou uso sem dado
+    info.append(novo("span", resto, "texto"));
+    return card;
+  }
+  const [, titulo, dados, total, sobra] = rolagem;
+  const extra = sobra.replace(/^\s*·\s*/, "").trim();
+  info.append(novo("strong", titulo.replace(/^usa /, "")), novo("span", dados));
+  if (extra) info.append(novo("em", extra));
+  if (/· 20 natural|^ · 20 natural/.test(sobra)) card.className = "crit";
+  else if (/· 1 natural/.test(sobra)) card.className = "falha";
+  card.append(novo("div", total, "total"));
+  return card;
+}
+
+function desenhar() {
+  let lista = [];
+  try { lista = JSON.parse(localStorage.getItem("ficha-toasts") ?? "[]"); } catch {}
+  document.getElementById("list").replaceChildren(...lista.map(cartao));
+}
+window.addEventListener("storage", desenhar);
+desenhar();
+</script>
