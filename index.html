@@ -107,11 +107,6 @@
   }
 
   /* Barra Dano | Valor | Cura */
-  .hp-actions { display: grid; grid-template-columns: 1fr 56px 1fr; gap: 5px; margin-bottom: 5px; }
-  .hp-actions button { padding: 4px 6px; font-size: 12px; }
-  #hpDelta { width: 100%; font-size: 13px; padding: 3px 4px; }
-  #btnDmg { background: var(--dmg); border-color: #8f2a24; }
-  #btnHeal { background: var(--heal); border-color: #467a3b; }
 
   /* Slots de magia ponta a ponta */
   .hud-slots {
@@ -149,9 +144,6 @@
   #hud.compact .orb-hp { font-size: 17px; }
   #hud.compact .orb-hp input { width: 38px; font-size: 17px; }
   #hud.compact .orb-sub, #hud.compact .orb-temp { display: none; }
-  #hud.compact .hp-actions { margin-bottom: 4px; gap: 4px; }
-  #hud.compact .hp-actions button { padding: 3px 4px; font-size: 11px; }
-  #hud.compact #hpDelta { font-size: 12px; padding: 2px 3px; }
   #hud.compact .seg button { padding: 3px 2px; font-size: 11px; }
   #hud.compact nav button { padding: 4px 2px; font-size: 11px; }
   nav button.on { color: var(--acc); border-bottom-color: var(--acc); }
@@ -260,9 +252,6 @@
   .orb-temp { gap: 0; }
   .orb-temp input { width: 2ch; box-sizing: content-box; }
   .orb-temp input + * { margin-left: 4px; }
-  .hp-actions { grid-template-columns: 1fr 64px 1fr; gap: 6px; margin-bottom: 8px; }
-  .hp-actions button, #hud .hp-actions button { padding: 9px 6px; font-size: 13px; font-weight: 400; }
-  #hpDelta { font-size: 17px; }
   .hud-slots { font-size: 13px; color: #8fb0ff; margin-bottom: 8px; }
   .hud-slot-grp b { color: #8fb0ff; margin-right: 3px; }
   .slot-dot { width: 7px; height: 7px; border-color: #8fb0ff; }
@@ -296,7 +285,6 @@
   #hud.compact .orb { width: 72px; height: 72px; }
   #hud.compact .orb-hp, #hud.compact .orb-hp input { font-size: 22px; }
   #hud.compact .orb-hp input { width: 46px; }
-  #hud.compact .hp-actions button { padding: 4px; }
   #hud.compact .box-stat input, #hud.compact .box-stat b { font-size: 16px; }
   .orb-sub input { width: 3ch; box-sizing: content-box; border: 0; background: none; padding: 0; font-size: 13px; }
   /* topo compacto: o orbe fica à esquerda e os controles ao lado */
@@ -320,9 +308,6 @@
   #hud .vitals > .box-stat:last-of-type { grid-column: 4; }
   #hud .box-stat small { width: auto; }
   #hud .box-stat input, #hud .box-stat b { width: 30px; font-size: 15px; }
-  #hud .hp-actions { display: contents; }
-  #hud .hp-actions > button, #hud .hp-actions > input { grid-row: 4; height: 26px; min-width: 0; width: 100%; padding: 0 4px; font-size: 12px; }
-  #btnDmg { grid-column: 2; } #hpDelta { grid-column: 3; } #btnHeal { grid-column: 4; }
   .hud-slots { margin: 0; font-size: 11px; min-height: 12px; }
   #hud .hud-slots { grid-column: 2 / -1; grid-row: 5; }
   .slot-dot { width: 6px; height: 6px; }
@@ -352,10 +337,6 @@
   #hud .box-stat small { font-size: 8.5px; white-space: nowrap; letter-spacing: 0; }
   #hud .box-stat input, #hud .box-stat b { width: 100%; font-size: 17px; }
   .stack { grid-column: 4; }
-  #hud .hp-actions > button, #hud .hp-actions > input { grid-column: 4; grid-row: 3; height: 26px; }
-  #hud #btnDmg { align-self: start; margin-top: 2px; }
-  #hud #hpDelta { align-self: center; }
-  #hud #btnHeal { align-self: end; margin-bottom: 2px; }
   #hud .hud-slots { grid-column: 1 / -1; grid-row: 4; display: grid; grid-template-columns: repeat(5, 1fr); gap: 3px 4px; justify-items: start; }
   #hud .slot-config { grid-column: 1 / -1; justify-self: center; }
   #log { max-height: 54px; }
@@ -376,6 +357,59 @@
   .ability-add { border: 1px dashed var(--line); background: var(--bg); color: var(--acc); font-size: 10.5px; padding: 0 2px; max-width: 110px; }
   .form label.pin { flex-direction: row; align-items: center; gap: 6px; }
   .form label.pin input { width: 13px; }
+  /* CA | vida (centro) | CD */
+  #hud { grid-template-columns: 1fr 46px 96px 46px 1fr; column-gap: 14px; }
+  #hud .orb { grid-column: 3; grid-row: 3; width: 96px; height: 96px; }
+  #hud .orb-hp, #hud .orb-hp input { font-size: 32px; }
+  #hud .vitals > .box-stat:first-child { grid-column: 2; }
+  #hud .vitals > .box-stat:last-of-type { grid-column: 4; }
+  /* habilidades (não conjurador) em laranja suave; magias continuam em azul */
+  .hud-slots.abilities .ability-use, .hud-slots.abilities b { color: #e0a36b; }
+  .hud-slots.abilities .slot-dot { border-color: #e0a36b; }
+  .hud-slots.abilities .slot-dot.on { background: #e0a36b; }
+  .card > details.by-pencil:not([open]) { display: none; }
+
+  /* caneta: sem a setinha, formulário em painel */
+  .card > details.by-pencil > summary { display: none; }
+  .card > details.by-pencil { margin-top: 10px; padding-top: 0; border-top: 1px solid var(--line); }
+  .by-pencil .form { gap: 10px 8px; margin-top: 10px; align-items: end; }
+  .by-pencil .form label { font-size: 11.5px; gap: 4px; }
+  .by-pencil .form input:not([type=checkbox]), .by-pencil .form select { height: 30px; border-color: var(--line-soft); text-align: left; }
+  .by-pencil .form .announce, .by-pencil .form .pin { grid-column: 1; margin: 0; align-self: center; }
+  .by-pencil .form .del { grid-column: 2; background: none; border-color: var(--dmg); }
+  .orb { cursor: text; }
+  #hud .orb-hp input, #hud .orb-temp input { text-align: center; border: 0; background: none; padding: 0; }
+  #hud .orb-temp input { width: 3ch; }
+  /* demais abas no padrão do Combate */
+  [data-pane] h3 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; font-size: 16px; margin: 14px 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--line-soft); color: var(--txt); }
+  [data-pane] h3 span { font-size: 11px; }
+  [data-pane] details.box > summary { font-size: 14px; color: var(--txt); list-style: none; display: flex; justify-content: space-between; gap: 8px; }
+  [data-pane] details.box > summary::after { content: "+"; color: var(--acc); margin-left: auto; }
+  [data-pane] details.box[open] > summary { margin-bottom: 8px; }
+  [data-pane] details.box[open] > summary::after { content: "−"; }
+  [data-pane]:not([data-pane=combat]) button:not(.head > button, .edit-toggle, .slot-dot) { background: none; padding: 6px 8px; }
+  [data-pane] input:not([type=checkbox], [type=range]), [data-pane] select, [data-pane] textarea { border-color: var(--line-soft); }
+  [data-pane=res] > .row:first-child { display: grid; grid-template-columns: 1fr 1fr; margin-top: 10px; }
+  #hdRows .row { justify-content: space-between; background: var(--card); border: 1px solid var(--line); padding: 6px 9px; margin-bottom: 6px; }
+  #addResource, #addItem { width: 100%; border: 1px dashed var(--line); color: var(--acc); }
+  .uses { justify-content: center; }
+  #casterBox > .row { justify-content: space-between; }
+  #abilities > div { padding: 8px 6px; }
+  #abilities > div > span { font-size: 13px; color: var(--txt); }
+  #abilities .mod { font-size: 22px; color: var(--acc); border-color: var(--line); }
+  #skills { background: var(--card); border: 1px solid var(--line); padding: 2px 8px; }
+  #skills .skill { display: flex; gap: 6px; align-items: center; margin: 0; padding: 3px 0; border-bottom: 1px solid var(--line-soft); }
+  #skills .skill:last-child { border-bottom: 0; }
+  #skills .skill button { flex: 1; text-align: left; border: 0; }
+  #lore textarea { width: 100%; resize: vertical; }
+  [data-pane=info] details.box label { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0; padding: 7px 0; border-bottom: 1px solid var(--line-soft); }
+  [data-pane=info] label select { flex: 1; min-width: 110px; }
+  [data-pane=info] .backup { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  [data-pane=info] .backup > * { flex: 1; min-width: 90px; }
+  /* Conjurar: azul dos espaços de magia */
+  #actions .head > button { background: #33518f; border-color: #8fb0ff; }
+  /* visor abaixo da vida: apenas leitura */
+  #hud .hud-slots span.slot-dot { display: inline-block; flex: none; border-width: 1px; border-style: solid; border-radius: 999px; padding: 0; }
 </style>
 <main>
 <div id="msg">Carregando...</div>
@@ -401,16 +435,11 @@
     <div class="box-stat"><small>CA</small><input id="ac" type="number" aria-label="CA"></div>
     <div class="orb">
       <div class="orb-fill" id="hpbar"></div>
-      <div class="orb-hp"><input id="hp" type="number" min="0" aria-label="HP atual"></div>
+      <div class="orb-hp"><input id="hp" type="text" inputmode="text" autocomplete="off" title="Digite -8, +5 ou o novo valor" aria-label="HP atual"></div>
       <div class="orb-sub">de <input id="hpmax" type="number" min="0" aria-label="HP máximo"></div>
-      <div class="orb-temp">+<input id="hptemp" type="number" min="0" aria-label="HP temporário">&nbsp;temp.</div>
+      <div class="orb-temp">+<input id="hptemp" type="text" inputmode="text" autocomplete="off" title="Digite -8, +5 ou o novo valor" aria-label="HP temporário">&nbsp;temp.</div>
     </div>
     <div class="box-stat"><small>CD</small><b id="spellDcHud">–</b></div>
-  </div>
-  <div class="hp-actions">
-    <button id="btnDmg" type="button">Dano</button>
-    <input id="hpDelta" type="number" min="1" value="5" aria-label="Valor de dano ou cura">
-    <button id="btnHeal" type="button">Cura</button>
   </div>
   <div id="hudSlots" class="hud-slots"></div>
   <div class="row">
@@ -672,7 +701,7 @@ function renderHudAbilities(host) {
     else if (r.max > 8) chip.append(el("b", { textContent: `${r.current}/${r.max}` }));
     else for (let i = 0; i < r.max; i++) {
       const on = i < r.current;
-      chip.append(el("button", { type: "button", className: `slot-dot${on ? " on" : ""}`, title: `${r.current}/${r.max}`, onclick: () => spend(r, on ? i : i + 1) }));
+      chip.append(el("span", { className: `slot-dot${on ? " on" : ""}`, title: `${r.current}/${r.max}` }));
     }
     return chip;
   });
@@ -695,12 +724,7 @@ function renderHudSlots() {
     grp.append(el("b", { textContent: ROMAN[n] }));
     for (let i = 0; i < slot.max; i++) {
       const on = i < slot.current;
-      grp.append(el("button", {
-        type: "button",
-        className: `slot-dot${on ? " on" : ""}`,
-        title: `${n}º nível (${slot.current}/${slot.max})`,
-        onclick: () => { slot.current = on ? i : i + 1; renderSlots(); save(`s:${n}`); },
-      }));
+      grp.append(el("span", { className: `slot-dot${on ? " on" : ""}`, title: `${n}º nível (${slot.current}/${slot.max})` }));
     }
     return grp;
   }));
@@ -993,7 +1017,7 @@ function renderActions() {
       el("button", { textContent: state && hits() > 1 ? `Dano (${state.dmg})` : action.type === "cura" ? "Cura" : "Dano", onclick: () => damage(false), disabled: !hit, title: hit ? "" : tip }),
       el("button", { textContent: "Crítico", onclick: () => damage(true), disabled: !hit, title: hit ? "" : tip }));
     buttons.hidden = !hit; // magia: os botões aparecem depois de conjurar
-    const box = el("details", { open: openActions.has(action.id) });
+    const box = el("details", { open: openActions.has(action.id), className: "by-pencil" });
     box.ontoggle = () => (box.open ? openActions.add(action.id) : openActions.delete(action.id));
     const form = el("div", { className: "form" });
     box.append(el("summary", { textContent: "Editar" }), form);
@@ -1007,21 +1031,23 @@ function renderActions() {
       ...Object.entries(SONS).map(([value, [textContent]]) => el("option", { value, textContent })));
     select.value = action.type ?? "";
     select.onchange = () => { action.type = select.value; save(); };
-    form.append(field("Tipo de dano (som)", select, true), field("Espaço de magia", slotSelect(action, renderActions), true));
+    form.append(field("Som do dano", select), field("Espaço de magia", slotSelect(action, renderActions)));
     if (action.slot) {
       const count = el("input", { type: "number", min: 1, max: 20, value: hits() });
       count.oninput = () => { action.hits = Number(count.value); save(); };
       count.onchange = () => { casts.delete(key); renderActions(); };
-      form.append(field("Ataques por conjuração", count));
+      form.append(field("Ataques por conjuração", count, true));
     }
     const uses = el("select");
     uses.append(new Option("Nada", ""), ...sheet.bag.map((b) => new Option(`${b.name || "Sem nome"} (${b.qty})`, b.id)));
     uses.value = bagItem(action) ? action.item : "";
     uses.onchange = () => { action.item = uses.value; renderActions(); save(); };
-    form.append(field("Gasta 1 da mochila", uses, true));
+    form.append(field("Gasta da mochila", uses));
     const rounds = el("input", { type: "number", min: 0, value: action.rounds || "", placeholder: "0 = não aparece" });
     rounds.oninput = () => { action.rounds = Math.max(0, Math.trunc(Number(rounds.value)) || 0); save(); };
     form.append(field("Rodadas na iniciativa", rounds));
+    const noteField = [...form.children].find((n) => n.textContent === "Notas");
+    if (noteField) form.append(noteField);
     form.append(el("button", { className: "del", textContent: "Apagar", onclick: () => {
       sheet.actions = sheet.actions.filter((a) => a !== action);
       renderActions(); save();
@@ -1030,7 +1056,7 @@ function renderActions() {
     const edit = el("button", { type: "button", className: "edit-toggle", textContent: "✎", title: "Editar", onclick: () => (box.open = !box.open) });
     edit.setAttribute("aria-label", "Editar");
     title.after(edit);
-    if (!action.slot) form.prepend(el("button", { className: "announce wide", textContent: "Anunciar", onclick: () => { addEffect(action, "Ataque"); send(`usa ${action.name}${action.note ? `: ${action.note}` : ""}`); } }));
+    if (!action.slot) form.lastElementChild.before(el("button", { className: "announce", textContent: "Anunciar", onclick: () => { addEffect(action, "Ataque"); send(`usa ${action.name}${action.note ? `: ${action.note}` : ""}`); } }));
     const wrapper = el("div", { className: "card" });
     wrapper.append(head, buttons, box);
     return wrapper;
@@ -1203,10 +1229,15 @@ function renderResources() {
       } }));
     const pin = el("input", { type: "checkbox", checked: Boolean(r.hud) });
     pin.onchange = () => { r.hud = pin.checked; save(); renderHudSlots(); };
-    const pinLabel = el("label", { className: "wide pin" });
+    const pinLabel = el("label", { className: "pin" });
     pinLabel.append(pin, " Mostrar no topo");
-    form.prepend(pinLabel);
+    form.lastElementChild.before(pinLabel);
     box.append(el("summary", { textContent: "Editar" }), form);
+    box.className = "by-pencil";
+    title.style.display = "inline";
+    const edit = el("button", { type: "button", className: "edit-toggle", textContent: "✎", title: "Editar", onclick: () => (box.open = !box.open) });
+    edit.setAttribute("aria-label", "Editar");
+    title.after(edit);
     const card = el("div", { className: "card" });
     card.append(head, ...(uses.childElementCount ? [uses] : []), box);
     return card;
@@ -1338,27 +1369,6 @@ function buildLore() {
   }
   $("inspiration").checked = sheet.inspiration;
   $("inspiration").onchange = () => { sheet.inspiration = $("inspiration").checked; save(); };
-  $("hptemp").value = sheet.hptemp;
-  $("hptemp").oninput = () => { sheet.hptemp = Math.max(0, Math.trunc(Number($("hptemp").value)) || 0); save("hptemp"); };
-  const applyDelta = (heal) => {
-    const amt = Math.max(0, Math.trunc(Number($("hpDelta").value)) || 0);
-    if (!amt) return;
-    if (heal) {
-      sheet.hp = Math.min(sheet.hpmax, sheet.hp + amt);
-      if (sheet.hp > 0) sheet.death = { success: 0, fail: 0 };
-    } else {
-      const temp = sheet.hptemp || 0;
-      const absorbed = Math.min(temp, amt);
-      sheet.hptemp = temp - absorbed;
-      sheet.hp = Math.max(0, sheet.hp - (amt - absorbed));
-      $("hptemp").value = sheet.hptemp;
-    }
-    showHp();
-    save("hp");
-    if (!heal) save("hptemp");
-  };
-  $("btnDmg").onclick = () => applyDelta(false);
-  $("btnHeal").onclick = () => applyDelta(true);
 }
 
 // Converte um save ou arquivo em uma ficha válida (sem dono nem "oculta", que são do token)
@@ -1566,7 +1576,7 @@ function build(players) {
     };
   }
   // O HP é corrigido só ao terminar de digitar: "2" no meio de "25" não pode reduzir o HP atual
-  for (const id of ["hp", "hpmax"]) {
+  for (const id of ["hpmax"]) {
     $(id).value = sheet[id];
     $(id).onchange = () => {
       const valid = $(id).value !== "";
@@ -1580,6 +1590,34 @@ function build(players) {
       if (valid) save("hp");
     };
   }
+  // vida e temporária: "-8" é dano (sai primeiro da temporária), "+5" soma, número sozinho substitui
+  for (const id of ["hp", "hptemp"]) {
+    const input = $(id);
+    input.value = sheet[id];
+    input.onfocus = () => input.select();
+    input.onmouseup = (e) => e.preventDefault(); // mantém o número selecionado
+    input.onkeydown = (e) => { if (e.key === "Enter") input.blur(); };
+    input.onchange = () => {
+      const found = /^([+\-−–]?)\s*(\d+)$/.exec(input.value.trim());
+      input.blur();
+      if (found) {
+        const [, op, digits] = found, amount = Number(digits);
+        if (!op) sheet[id] = amount;
+        else if (op === "+") sheet[id] += amount;
+        else {
+          const absorbed = Math.min(sheet.hptemp || 0, amount);
+          sheet.hptemp = (sheet.hptemp || 0) - absorbed;
+          sheet.hp -= amount - absorbed;
+        }
+        clampHp(sheet);
+        zeraMorte();
+      }
+      $("hptemp").value = sheet.hptemp;
+      showHp();
+      if (found) { save("hp"); save("hptemp"); }
+    };
+  }
+  document.querySelector(".orb").onclick = (e) => { if (!e.target.closest("input")) $("hp").focus(); };
   $("addAction").onclick = () => {
     const id = `${Date.now()}`;
     sheet.actions.push({ id, name: "", bonus: "", dice: "", note: "", type: "" });
