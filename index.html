@@ -241,7 +241,7 @@ const $ = (id) => document.getElementById(id);
 const sign = (n) => (n >= 0 ? `+${n}` : `${n}`);
 const die = (sides) => 1 + Math.floor(Math.random() * sides);
 const KEY = "com.exemplo.ficha/sheet";
-const blank = () => ({ name: "", level: 1, hp: 10, hpmax: 10, ac: 10, scores: {}, saves: {}, skills: {}, actions: [], bag: [], coins: {}, resources: [], slots: {}, hd: {}, hptemp: 0, inspiration: false, lore: {}, casting: { ability: "", dc: 0, atk: 0, note: "" }, death: { success: 0, fail: 0 }, hidden: false, owner: "" });
+const blank = () => ({ name: "", level: 1, hp: 10, hpmax: 10, ac: 10, scores: {}, saves: {}, skills: {}, actions: [], bag: [], coins: {}, lit: "", resources: [], slots: {}, hd: {}, hptemp: 0, inspiration: false, lore: {}, casting: { ability: "", dc: 0, atk: 0, note: "" }, death: { success: 0, fail: 0 }, hidden: false, owner: "" });
 const HP_KEY = "com.owl-trackers/trackers";
 // Número do Owl Trackers chamado CA (ou AC)
 const isAc = (t) => ["ca", "ac"].includes(t.name?.trim().toLowerCase());
@@ -504,7 +504,6 @@ function announceDice(label, expression, crit, type) {
 }
 
 const openNotes = new Set();
-const thrown = new Set(); // ataques cujo dano ainda falta rolar
 const bagItem = (action) => sheet.bag.find((b) => b.id === action.item);
 
 // Tira 1 do item ligado ao ataque; devolve false se acabou
@@ -517,6 +516,18 @@ function spendItem(action) {
   return true;
 }
 
+let luzesMesa = LUZES; // inclui os tipos de luz criados na mesa
+// sem escolha feita, o nome do item sugere a luz (Tocha, Vela, Lampião...)
+const itemLight = (item) => item.light ?? Object.keys(LUZES).find((k) => k !== "nenhuma" && norm(item.name).startsWith(norm(LUZES[k][0].split(" ")[0]))) ?? "";
+const isLit = (item) => sheet.lit === item.id && sheet.vision?.on === true && sheet.vision.luz === itemLight(item);
+
+function setLight(luz, itemId) {
+  sheet.vision = { escuro: 0, ...sheet.vision, on: true, luz };
+  sheet.lit = itemId;
+  $("visOn").checked = true;
+  $("visLight").value = luz;
+}
+
 function renderBag() {
   $("bagCount").textContent = sheet.bag.length ? `(${sheet.bag.length})` : "";
   $("bag").replaceChildren(...sheet.bag.map((item) => {
@@ -526,9 +537,23 @@ function renderBag() {
     name.onchange = () => renderActions();
     const qty = el("input", { type: "number", min: 0, max: 9999, value: item.qty });
     qty.style.cssText = "width:52px;text-align:center";
+    const light = itemLight(item), lit = Boolean(light) && isLit(item);
+    const use = el("button", { textContent: lit ? "Apagar" : "Usar", disabled: !lit && item.qty <= 0, onclick: () => {
+      if (lit) { // apagar a luz não devolve nem gasta item
+        setLight("nenhuma", "");
+        send(`apaga ${item.name || "a luz"}`);
+        renderBag(); save();
+        return;
+      }
+      if (item.qty <= 0) return;
+      if (light) setLight(light, item.id);
+      spendItem({ item: item.id });
+      send(`${light ? "acende" : "usa"} ${item.name || "um item"} (restam ${item.qty})`);
+    } });
     const set = (n) => {
       item.qty = Math.min(9999, Math.max(0, Math.trunc(Number(n)) || 0));
       qty.value = item.qty;
+      use.disabled = !isLit(item) && item.qty <= 0;
       renderActions(); save();
     };
     qty.onchange = () => set(qty.value);
@@ -537,25 +562,34 @@ function renderBag() {
     row.append(name,
       el("button", { textContent: "−", onclick: () => set(item.qty - 1) }), qty,
       el("button", { textContent: "+", onclick: () => set(item.qty + 1) }),
-      el("button", { textContent: "✎", title: "Notas", onclick: () => { openNotes.has(item.id) ? openNotes.delete(item.id) : openNotes.add(item.id); renderBag(); } }),
-      el("button", { textContent: "✕", title: "Apagar item", onclick: () => {
-        sheet.bag = sheet.bag.filter((b) => b !== item);
-        for (const a of sheet.actions) if (a.item === item.id) a.item = "";
-        renderBag(); renderActions(); save();
-      } }));
+      el("button", { textContent: "✎", title: "Notas", onclick: () => { openNotes.has(item.id) ? openNotes.delete(item.id) : openNotes.add(item.id); renderBag(); } }));
+    row.append(use);
     const box = el("div");
     box.append(row);
     if (openNotes.has(item.id)) {
       const note = el("input", { value: item.note, placeholder: "Notas", maxLength: 200 });
       note.style.cssText = "width:100%;margin-bottom:6px";
       note.oninput = () => { item.note = note.value; save(); };
-      box.append(note);
+      const select = el("select");
+      select.append(new Option("Não acende luz", ""), ...Object.entries(luzesMesa).filter(([k]) => k !== "nenhuma").map(([k, [nome]]) => new Option(nome, k)));
+      select.value = light;
+      select.onchange = () => { item.light = select.value; renderBag(); save(); };
+      box.append(field("Ao usar, acende", select, true));
+      box.append(note, el("button", { textContent: "Apagar item", onclick: () => {
+        if (isLit(item)) setLight("nenhuma", ""); // apagar o item também apaga a luz dele
+        sheet.bag = sheet.bag.filter((b) => b !== item);
+        for (const a of sheet.actions) if (a.item === item.id) a.item = "";
+        renderBag(); renderActions(); save();
+      } }));
     }
+    // quem só pode ler a ficha não usa nem altera a mochila
+    if (!isGM && sheet.owner !== me) box.querySelectorAll("input, select, button").forEach((n) => (n.disabled = true));
     return box;
   }));
 }
 
 function buildBag() {
+  tiposDeLuz(OBR).then((tipos) => { luzesMesa = tipos; renderBag(); }).catch(console.error);
   for (const k of ["pc", "pp", "pe", "po", "pl"]) {
     const input = el("input", { type: "number", min: 0, value: sheet.coins[k] || 0 });
     input.style.cssText = "width:100%;min-width:0;text-align:center";
@@ -584,15 +618,11 @@ function renderActions() {
       if (bonus === null) return warn("Escolha o atributo de conjuração na aba Recursos.");
       if (Number.isNaN(bonus)) return warn("Preencha o bônus de ataque com um número, como 5, ou com a palavra magia.");
       if (action.slot) { casts.set(key, { ...state, atk: state.atk - 1 }); renderActions(); }
-      else {
-        if (bagItem(action)?.qty > 0) thrown.add(key);
-        if (!spendItem(action)) return;
-      }
+      else if (!spendItem(action)) return;
       d20(`${action.name || "Ataque"} (ataque)`, bonus);
     };
     const damage = (crit) => {
       if (!announceDice(action.name, action.dice, crit, action.type)) return;
-      if (thrown.delete(key)) renderActions();
       if (!action.slot) return;
       // cada rolagem de dano gasta um dos ataques; no último, encerra a conjuração
       if (state.dmg > 1) casts.set(key, { ...state, dmg: state.dmg - 1 });
@@ -609,9 +639,8 @@ function renderActions() {
     };
     show();
     const empty = bagItem(action)?.qty === 0;
-    const spent = !action.slot && empty && !thrown.has(key);
-    const hit = action.slot ? Boolean(state) : !spent, atk = !action.slot || state?.atk > 0;
-    const tip = action.slot ? "Conjure a magia primeiro" : spent ? "Acabou na mochila" : "";
+    const hit = !action.slot || Boolean(state), atk = !action.slot || state?.atk > 0;
+    const tip = action.slot ? "Conjure a magia primeiro" : "";
     const name = el("div", { className: "title" });
     name.append(title, info);
     const head = el("div", { className: "head" });
@@ -972,8 +1001,10 @@ function normalize(raw) {
   };
   data.bag = (Array.isArray(raw.bag) ? raw.bag : []).filter(isObject).slice(0, 60).map((b, i) => ({
     id: text(b.id) || `b${Date.now()}-${i}`, name: text(b.name).slice(0, 40), note: text(b.note).slice(0, 200),
+    ...(typeof b.light === "string" ? { light: b.light } : {}),
     qty: Math.min(9999, Math.max(0, Math.trunc(number(b.qty, 0)))),
   }));
+  data.lit = text(raw.lit);
   data.coins = Object.fromEntries(["pc", "pp", "pe", "po", "pl"].map((k) => [k, Math.max(0, Math.trunc(number(raw.coins?.[k], 0)))]));
   data.resources = (Array.isArray(raw.resources) ? raw.resources : []).filter(isObject).map((r, i) => ({
     id: text(r.id) || `r${Date.now()}-${i}`, name: text(r.name), note: text(r.note), dice: text(r.dice), type: text(r.type),
