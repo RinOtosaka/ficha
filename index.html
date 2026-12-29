@@ -459,6 +459,44 @@
   /* nome e nível: só uma linha discreta ao digitar */
   #hud #name, #hud #level { border: 0; background: none; box-shadow: none; }
   #hud #name:focus, #hud #level:focus { outline: none; box-shadow: inset 0 -1px 0 var(--acc); }
+  /* dados de vida */
+  .hd-box #hdRows .row { display: flex; flex-wrap: nowrap; gap: 10px; }
+  .hd-die { width: 40px; height: 40px; flex: none; display: grid; place-items: center; transform: rotate(45deg) scale(.8); border: 1px solid var(--acc); background: var(--sel); }
+  .hd-die i { font-style: normal; transform: rotate(-45deg); font-size: 15px; color: var(--acc); }
+  .hd-count { flex: 1; display: flex; flex-direction: column; }
+  .hd-count b { font-size: 20px !important; }
+  .hd-count small { color: var(--dim); }
+  [data-pane=res] #hdRows button { border-color: var(--acc); background: var(--sel); min-width: 80px; }
+  /* mochila */
+  #coins label { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 2px 4px; border: 1px solid var(--line-soft); background: var(--bg); color: var(--acc); font-size: 11px; }
+  #coins input { border: 0; background: none; font-size: 16px; }
+  #bag > div { border-bottom: 1px solid var(--line-soft); padding: 4px 0; }
+  #bag > div > div { margin-bottom: 0 !important; }
+  #bag input { background: none; }
+  /* conjurador */
+  [data-pane=res] > label.row { background: var(--card); border: 1px solid var(--line-soft); padding: 8px 9px; }
+  #slots { margin-bottom: 8px; }
+  #slots .slot { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; margin: 0 0 4px; padding: 6px 9px; background: var(--card); border: 1px solid #2d4273; color: #8fb0ff; }
+  #slots .slot > span:first-child { width: 26px; font-size: 15px; }
+  #slots .slot input { appearance: none; width: 13px; height: 13px; margin: 0; padding: 0; border: 1px solid #8fb0ff; transform: rotate(45deg); background: none; }
+  #slots .slot input:checked { background: #8fb0ff; }
+  #slots .slot input + span { margin-left: auto; }
+  .conj { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; padding: 9px; background: var(--card); border: 1px solid #2d4273; }
+  .conj > select, .conj > input { grid-column: 1 / -1; width: 100%; }
+  .conj-stat { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px; background: var(--bg); border: 1px solid var(--line-soft); }
+  .conj-stat small, .conj-stat label { color: var(--dim); font-size: 11px; }
+  .conj-stat b { font-size: 28px; font-weight: 400; color: #8fb0ff; }
+  .conj-stat input { width: 40px; }
+  /* cartões: a faixa lateral indica o tipo */
+  .card.ataque { border-left: 3px solid var(--acc); }
+  .card.magia { border-left: 3px solid #8fb0ff; }
+  .card.hab { border-left: 3px solid #e0a36b; }
+  .card .head { padding-bottom: 2px; }
+  .card .title b { color: var(--acc); }
+  .card.magia .title b { color: #8fb0ff; }
+  .card.hab .title b { color: #e0a36b; }
+  .card .rolls button { border-color: var(--line-soft); background: var(--bg); }
+  .card .uses { justify-content: flex-start; padding-top: 7px; border-top: 1px solid var(--line-soft); }
 </style>
 <main>
 <div id="msg">Carregando...</div>
@@ -540,10 +578,12 @@
   <div id="casterBox">
     <div id="slots"></div>
     <details class="box" id="slotBox"><summary>Editar espaços</summary><div id="slotMax"></div><button id="wizard">Preencher como mago (pelo nível)</button></details>
-    <div class="row"><select id="castAbility" aria-label="Atributo de conjuração"><option value="">Atributo de conjuração</option><option value="int">Inteligência</option><option value="sab">Sabedoria</option><option value="car">Carisma</option></select></div>
-    <div class="row"><span>CD das magias <b id="spellDc"></b></span><label>Extra <input id="dcBonus" type="number"></label></div>
-    <div class="row"><span>Ataque mágico <b id="spellAtk"></b></span><label>Extra <input id="atkBonus" type="number"></label></div>
-    <div class="row"><input id="castNote" placeholder="Origem dos extras (ex.: varinha +1)" style="width:100%"></div>
+    <div class="conj">
+      <select id="castAbility" aria-label="Atributo de conjuração"><option value="">Atributo de conjuração</option><option value="int">Inteligência</option><option value="sab">Sabedoria</option><option value="car">Carisma</option></select>
+      <div class="conj-stat"><small>CD das magias</small><b id="spellDc"></b><label>Extra <input id="dcBonus" type="number"></label></div>
+      <div class="conj-stat"><small>Ataque mágico</small><b id="spellAtk"></b><label>Extra <input id="atkBonus" type="number"></label></div>
+      <input id="castNote" placeholder="Origem dos extras (ex.: varinha +1)">
+    </div>
   </div>
 </section>
 <section data-pane="tests">
@@ -585,7 +625,7 @@
     <label class="row">Volume dos efeitos <input id="vol" type="range" min="0" max="100"></label>
   </details>
   <div id="backup"></div>
-  <small class="ver">Ficha versão 5.39.0</small>
+  <small class="ver">Ficha versão 5.40.0</small>
 </section>
 </template>
 <script type="module">
@@ -679,8 +719,10 @@ function renderHd() {
     }
     if (!total) continue;
     const row = el("div", { className: "row" });
-    row.append(el("b", { textContent: `d${d}: ${hdLeft(hd, d)}/${total}` }),
-      el("button", { textContent: `Gastar 1 d${d}`, onclick: () => spendHitDie(d) }));
+    const count = el("span", { className: "hd-count" });
+    count.append(el("b", { textContent: `${hdLeft(hd, d)}/${total}` }), el("small", { textContent: "dados de vida" }));
+    row.append(Object.assign(el("span", { className: "hd-die" }), { innerHTML: `<i>d${d}</i>` }), count,
+      el("button", { textContent: "Gastar", title: `Gastar 1 d${d}`, disabled: !hdLeft(hd, d), onclick: () => spendHitDie(d) }));
     rows.push(row);
   }
   $("hdRows").replaceChildren(...rows);
@@ -1105,7 +1147,7 @@ function renderActions() {
     edit.setAttribute("aria-label", "Editar");
     title.after(edit);
     if (!action.slot) form.lastElementChild.before(el("button", { className: "announce", textContent: "Anunciar", onclick: () => { addEffect(action, "Ataque"); send(`usa ${action.name}${action.note ? `: ${action.note}` : ""}`); } }));
-    const wrapper = el("div", { className: "card" });
+    const wrapper = el("div", { className: action.slot ? "card magia" : "card ataque" });
     wrapper.append(head, buttons, box);
     return wrapper;
   }));
@@ -1286,7 +1328,7 @@ function renderResources() {
     const edit = el("button", { type: "button", className: "edit-toggle", textContent: "✎", title: "Editar", onclick: () => (box.open = !box.open) });
     edit.setAttribute("aria-label", "Editar");
     title.after(edit);
-    const card = el("div", { className: "card" });
+    const card = el("div", { className: "card hab" });
     card.append(head, ...(uses.childElementCount ? [uses] : []), box);
     return card;
   }));
