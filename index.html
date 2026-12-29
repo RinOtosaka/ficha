@@ -279,7 +279,7 @@
   .head > button { min-width: 86px; padding: 8px; background: #8f2e05; border-color: #d4602a; font-weight: 400; }
   .rolls button { background: none; font-weight: 400; }
   .edit-toggle { border: 0; background: none; padding: 0 4px; color: var(--dim); }
-  .card > details:not([open]) { display: none; }
+  #actions .card > details:not([open]) { display: none; }
   .card .announce { width: 100%; margin-top: 8px; }
   #addAction { padding: 7px; color: var(--acc); }
   .dice-bar .d20 { display: flex; align-items: center; padding-left: 9px; border: 1px solid var(--line); border-right: 0; background: #12100c; color: var(--acc); }
@@ -512,7 +512,7 @@
     <label class="row">Volume dos efeitos <input id="vol" type="range" min="0" max="100"></label>
   </details>
   <div id="backup"></div>
-  <small class="ver">Ficha versão 5.25.0</small>
+  <small class="ver">Ficha versão 5.25.1</small>
 </section>
 </template>
 <script type="module">
@@ -676,23 +676,8 @@ function renderHudAbilities(host) {
     }
     return chip;
   });
-  const add = el("select", { className: "ability-add" });
-  add.setAttribute("aria-label", "Adicionar habilidade ao topo");
-  add.append(new Option("+ Habilidade", ""), ...sheet.resources.filter((r) => !r.hud).map((r) => new Option(r.name || "Sem nome", r.id)), new Option("Criar nova…", "new"));
-  add.onchange = () => {
-    if (add.value === "new") {
-      document.querySelector('nav button[data-tab="res"]').click();
-      $("addResource").click();
-      sheet.resources.at(-1).hud = true;
-      openActions.add(sheet.resources.at(-1).id);
-    } else {
-      const found = sheet.resources.find((r) => String(r.id) === add.value);
-      if (found) found.hud = true;
-    }
-    save();
-    renderResources();
-  };
-  host.replaceChildren(...chips, add);
+  host.hidden = !chips.length;
+  host.replaceChildren(...chips);
 }
 
 function renderHudSlots() {
@@ -702,10 +687,8 @@ function renderHudSlots() {
   host.classList.toggle("abilities", !isCaster);
   if (!isCaster) return renderHudAbilities(host);
   const active = [1, 2, 3, 4, 5, 6, 7, 8, 9].filter((n) => sheet.slots?.[n]?.max > 0);
-  if (!active.length) {
-    return host.replaceChildren(el("button", { type: "button", className: "slot-config", textContent: "Configurar espaços de magia",
-      onclick: () => document.querySelector('nav button[data-tab="res"]').click() }));
-  }
+  host.hidden = !active.length;
+  if (!active.length) return host.replaceChildren();
   host.replaceChildren(...active.map((n) => {
     const slot = sheet.slots[n];
     const grp = el("div", { className: "hud-slot-grp" });
@@ -1221,7 +1204,7 @@ function renderResources() {
     const pin = el("input", { type: "checkbox", checked: Boolean(r.hud) });
     pin.onchange = () => { r.hud = pin.checked; save(); renderHudSlots(); };
     const pinLabel = el("label", { className: "wide pin" });
-    pinLabel.append(pin, " Mostrar no topo (se não for conjurador)");
+    pinLabel.append(pin, " Mostrar no topo");
     form.prepend(pinLabel);
     box.append(el("summary", { textContent: "Editar" }), form);
     const card = el("div", { className: "card" });
