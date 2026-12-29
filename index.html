@@ -2,7 +2,7 @@
 <meta charset="utf-8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Marcellus&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Marcellus&family=Inter:wght@500;600&display=swap" rel="stylesheet">
 <style>
   :root {
     color-scheme: dark;
@@ -227,6 +227,77 @@
   #visDark { width: 56px; }
   .ver { display: block; margin-top: 8px; color: var(--dim); }
   button:focus-visible, summary:focus-visible, input:focus-visible { outline: 2px solid var(--acc); outline-offset: 1px; }
+  /* HUD novo (5.22) */
+  main { padding: 0 14px 10px; }
+  #hud { margin: 0 -14px 10px; padding: 8px 14px 0; border-bottom: 0; }
+  button, nav button { font-family: "Inter", system-ui, sans-serif; font-weight: 500; }
+  .seg button, #addAction, #addResource, #init, #skills button { font-family: inherit; font-weight: 400; }
+  #name { font-size: 22px; }
+  .top label { font-size: 13px; color: var(--txt); }
+  #level { width: 26px; font-size: 13px; border: 0; background: none; padding: 0; }
+  .meta-strip { font-size: 12px; gap: 8px; margin: 4px 0 8px; color: var(--acc); }
+  .meta-strip b { font-weight: 400; }
+  .meta-strip > span::after { content: "•"; margin-left: 8px; color: var(--dim); }
+  .chips { gap: 6px; }
+  .chips label { position: relative; gap: 5px; padding: 3px 7px; color: var(--acc); border-color: var(--line); }
+  .chips input { position: absolute; opacity: 0; pointer-events: none; }
+  .chips label:has(:focus-visible) { outline: 2px solid var(--acc); }
+  .chips i { font-style: normal; font-size: 13px; line-height: 1; }
+  #inspiration + i::before { content: "☆"; }
+  #inspiration:checked + i::before { content: "★"; }
+  .chips svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+  #init { border: 0; background: none; padding: 0; font-size: 12px; color: var(--acc); }
+  .vitals { grid-template-columns: 56px 1fr 56px; padding: 0 28px; margin-bottom: 9px; }
+  .box-stat { height: 56px; background: none; }
+  .box-stat small { font-size: 10px; color: var(--acc); }
+  .box-stat input, .box-stat b { font-size: 22px; }
+  .orb { width: 144px; height: 144px; background: #2a0c0a; box-shadow: inset 0 0 0 2px var(--bg), inset 0 0 0 4px #9c1410, inset 0 0 0 5px var(--line); }
+  .orb-fill { background: #b30f12; }
+  .orb-hp, .orb-hp input { font-size: 46px; }
+  .orb-hp input { width: 90px; }
+  .orb-sub { font-size: 13px; margin-top: 3px; }
+  .orb-temp, .orb-temp input { font-size: 12px; color: #9dbcff; }
+  .orb-temp { gap: 0; }
+  .orb-temp input { width: 2ch; box-sizing: content-box; }
+  .orb-temp input + * { margin-left: 4px; }
+  .hp-actions { grid-template-columns: 1fr 64px 1fr; gap: 6px; margin-bottom: 8px; }
+  .hp-actions button, #hud .hp-actions button { padding: 9px 6px; font-size: 13px; font-weight: 600; }
+  #hpDelta { font-size: 17px; }
+  .hud-slots { font-size: 13px; color: #8fb0ff; margin-bottom: 8px; }
+  .hud-slot-grp b { color: #8fb0ff; margin-right: 3px; }
+  .slot-dot { width: 7px; height: 7px; border-color: #8fb0ff; }
+  .slot-dot.on { background: #8fb0ff; }
+  .seg { gap: 0; }
+  .seg button { background: none; border-color: var(--line-soft); padding: 4px 3px; font-size: 12px; }
+  .seg button.on { position: relative; border-color: var(--acc); background: var(--sel); }
+  nav { margin: 0 -14px; padding: 0 14px; border-block: 0 solid var(--line-soft); border-bottom-width: 1px; }
+  nav button { font-size: 12px; padding: 8px 2px 6px; color: var(--dim); }
+  nav button.on { font-weight: 600; }
+  .card { padding: 9px; }
+  .title b { font-size: 16px; }
+  .title small { font-size: 12px; margin-top: 2px; }
+  .head > button { min-width: 86px; padding: 8px; background: #8f2e05; border-color: #d4602a; font-weight: 600; }
+  .rolls button { background: none; font-weight: 600; }
+  .edit-toggle { border: 0; background: none; padding: 0 4px; color: var(--dim); }
+  .card > details:not([open]) { display: none; }
+  .card .announce { width: 100%; margin-top: 8px; }
+  #addAction { padding: 7px; color: var(--acc); }
+  .dice-bar .d20 { display: flex; align-items: center; padding-left: 9px; border: 1px solid var(--line); border-right: 0; background: #12100c; color: var(--acc); }
+  .d20 svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+  .dice-bar input { border-left: 0; }
+  .dice-bar button { min-width: 74px; font-weight: 600; }
+  footer { border-top: 0; padding: 0 14px 10px; }
+  footer details { border: 1px solid var(--line-soft); background: var(--card); }
+  footer summary { padding: 6px 9px; }
+  #log div { padding: 5px 9px; }
+  #log b { font-weight: 400; color: var(--acc); }
+  #hud.compact { padding-top: 6px; }
+  #hud.compact .vitals { padding: 0 20px; }
+  #hud.compact .orb { width: 72px; height: 72px; }
+  #hud.compact .orb-hp, #hud.compact .orb-hp input { font-size: 22px; }
+  #hud.compact .orb-hp input { width: 46px; }
+  #hud.compact .hp-actions button { padding: 4px; }
+  #hud.compact .box-stat input, #hud.compact .box-stat b { font-size: 16px; }
 </style>
 <main>
 <div id="msg">Carregando...</div>
@@ -241,11 +312,11 @@
   </div>
   <div class="meta-strip">
     <div class="chips">
-      <label><input id="inspiration" type="checkbox"> ★ Inspiração</label>
-      <label class="gm"><input id="secret" type="checkbox"> Segredo</label>
+      <label><input id="inspiration" type="checkbox"><i aria-hidden="true"></i> Inspiração</label>
+      <label class="gm"><input id="secret" type="checkbox"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s4-6 10-6 10 6 10 6-4 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="3"/><path d="M4 3l16 18"/></svg> Segredo</label>
     </div>
     <span>Prof. <b id="prof"></b></span>
-    <span>· Perc. <b id="perc" title="Percepção passiva"></b></span>
+    <span>Perc. <b id="perc" title="Percepção passiva"></b></span>
     <button id="init" type="button"></button>
   </div>
   <div class="vitals">
@@ -254,7 +325,7 @@
       <div class="orb-fill" id="hpbar"></div>
       <div class="orb-hp"><input id="hp" type="number" min="0" aria-label="HP atual"></div>
       <div class="orb-sub">de <span id="hpmaxLabel"></span></div>
-      <div class="orb-temp">+<input id="hptemp" type="number" min="0" aria-label="HP temporário"> temp.</div>
+      <div class="orb-temp">+<input id="hptemp" type="number" min="0" aria-label="HP temporário">&nbsp;temp.</div>
       <input id="hpmax" type="number" min="0" aria-label="HP máximo" hidden>
     </div>
     <div class="box-stat"><small>CD</small><b id="spellDcHud">–</b></div>
@@ -284,6 +355,7 @@
   <div id="actions"></div>
   <button id="addAction">+ Adicionar</button>
   <div class="dice-bar">
+    <span class="d20" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7zM12 7l5 9H7zM12 2v5M3 7l4 9-4 1M21 7l-4 9 4 1M7 16l5 6 5-6"/></svg></span>
     <input id="dice" placeholder="ex.: 1d8+3">
     <button id="rollDice">Rolar</button>
   </div>
@@ -361,7 +433,7 @@
     <label class="row">Volume dos efeitos <input id="vol" type="range" min="0" max="100"></label>
   </details>
   <div id="backup"></div>
-  <small class="ver">Ficha versão 5.21.0</small>
+  <small class="ver">Ficha versão 5.22.0</small>
 </section>
 </template>
 <script type="module">
@@ -771,6 +843,7 @@ function renderActions() {
       title.textContent = action.name || "Sem nome";
       const bonus = action.bonus.trim();
       info.textContent = [bonus && (norm(bonus) === "magia" ? "ataque mágico" : `ataque ${/^\d/.test(bonus) ? "+" : ""}${bonus}`), action.dice.trim(), action.note.trim()].filter(Boolean).join(" · ");
+      info.textContent = info.textContent.replace(/^./, (c) => c.toUpperCase());
       const item = bagItem(action);
       if (item) info.textContent += `${info.textContent ? " · " : ""}${item.name || "item"}: ${item.qty}`;
     };
@@ -783,12 +856,13 @@ function renderActions() {
     const head = el("div", { className: "head" });
     head.append(name, el("button", action.slot
       ? { textContent: `Conjurar ${action.slot}º`, disabled: empty, onclick: () => { if (cast(action.name, action.slot, action.note)) { spendItem(action); addEffect(action, "Magia"); casts.set(key, { atk: hits(), dmg: hits() }); renderActions(); } } }
-      : { textContent: "Anunciar", onclick: () => { addEffect(action, "Ataque"); send(`usa ${action.name}${action.note ? `: ${action.note}` : ""}`); } }));
+      : { hidden: true }));
     const buttons = el("div", { className: "rolls" });
     buttons.append(
       el("button", { textContent: state && hits() > 1 ? `Atacar (${state.atk})` : "Atacar", onclick: attack, disabled: !atk || (!action.slot && empty), title: !action.slot && empty ? "Acabou na mochila" : atk ? "" : tip }),
-      el("button", { textContent: state && hits() > 1 ? `Dano (${state.dmg})` : "Dano/Cura", onclick: () => damage(false), disabled: !hit, title: hit ? "" : tip }),
+      el("button", { textContent: state && hits() > 1 ? `Dano (${state.dmg})` : action.type === "cura" ? "Cura" : "Dano", onclick: () => damage(false), disabled: !hit, title: hit ? "" : tip }),
       el("button", { textContent: "Crítico", onclick: () => damage(true), disabled: !hit, title: hit ? "" : tip }));
+    buttons.hidden = !hit; // magia: os botões aparecem depois de conjurar
     const box = el("details", { open: openActions.has(action.id) });
     box.ontoggle = () => (box.open ? openActions.add(action.id) : openActions.delete(action.id));
     const form = el("div", { className: "form" });
@@ -822,6 +896,11 @@ function renderActions() {
       sheet.actions = sheet.actions.filter((a) => a !== action);
       renderActions(); save();
     } }));
+    title.style.display = "inline";
+    const edit = el("button", { type: "button", className: "edit-toggle", textContent: "✎", title: "Editar", onclick: () => (box.open = !box.open) });
+    edit.setAttribute("aria-label", "Editar");
+    title.after(edit);
+    if (!action.slot) form.prepend(el("button", { className: "announce wide", textContent: "Anunciar", onclick: () => { addEffect(action, "Ataque"); send(`usa ${action.name}${action.note ? `: ${action.note}` : ""}`); } }));
     const wrapper = el("div", { className: "card" });
     wrapper.append(head, buttons, box);
     return wrapper;
@@ -1527,7 +1606,13 @@ async function buildVision() {
 function showLog() {
   let log = [];
   try { log = JSON.parse(localStorage.getItem("ficha-log") ?? "[]"); } catch {}
-  $("log").replaceChildren(...log.slice(0, 15).map((text) => el("div", { textContent: text })));
+  $("log").replaceChildren(...log.slice(0, 15).map((text) => {
+    const found = /^(?:.*? · )?(.*?): .*= (-?\d+)(.*)$/.exec(text);
+    const row = el("div", { title: text });
+    if (found) row.append(el("span", { textContent: found[1] + found[3] }), el("b", { textContent: found[2] }));
+    else row.textContent = text;
+    return row;
+  }));
 }
 
 async function render() {
@@ -1625,7 +1710,10 @@ OBR.onReady(async () => {
   const mainEl = document.querySelector("main");
   const syncCompact = () => {
     const hud = $("hud");
-    if (hud && mainEl) hud.classList.toggle("compact", mainEl.scrollTop > 28);
+    if (!hud || !mainEl) return;
+    // só recolhe se sobrar rolagem depois de encolher, para não ficar piscando
+    if (mainEl.scrollTop > 28 && mainEl.scrollHeight - mainEl.clientHeight > 230) hud.classList.add("compact");
+    else if (mainEl.scrollTop < 4) hud.classList.remove("compact");
   };
   mainEl?.addEventListener("scroll", syncCompact, { passive: true });
   isGM = (await OBR.player.getRole()) === "GM";
