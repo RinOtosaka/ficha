@@ -504,6 +504,7 @@ function announceDice(label, expression, crit, type) {
 }
 
 const openNotes = new Set();
+const thrown = new Set(); // ataques cujo dano ainda falta rolar
 const bagItem = (action) => sheet.bag.find((b) => b.id === action.item);
 
 // Tira 1 do item ligado ao ataque; devolve false se acabou
@@ -583,11 +584,15 @@ function renderActions() {
       if (bonus === null) return warn("Escolha o atributo de conjuração na aba Recursos.");
       if (Number.isNaN(bonus)) return warn("Preencha o bônus de ataque com um número, como 5, ou com a palavra magia.");
       if (action.slot) { casts.set(key, { ...state, atk: state.atk - 1 }); renderActions(); }
-      else if (!spendItem(action)) return;
+      else {
+        if (bagItem(action)?.qty > 0) thrown.add(key);
+        if (!spendItem(action)) return;
+      }
       d20(`${action.name || "Ataque"} (ataque)`, bonus);
     };
     const damage = (crit) => {
       if (!announceDice(action.name, action.dice, crit, action.type)) return;
+      if (thrown.delete(key)) renderActions();
       if (!action.slot) return;
       // cada rolagem de dano gasta um dos ataques; no último, encerra a conjuração
       if (state.dmg > 1) casts.set(key, { ...state, dmg: state.dmg - 1 });
@@ -604,8 +609,9 @@ function renderActions() {
     };
     show();
     const empty = bagItem(action)?.qty === 0;
-    const hit = !action.slot || Boolean(state), atk = !action.slot || state?.atk > 0;
-    const tip = action.slot ? "Conjure a magia primeiro" : "";
+    const spent = !action.slot && empty && !thrown.has(key);
+    const hit = action.slot ? Boolean(state) : !spent, atk = !action.slot || state?.atk > 0;
+    const tip = action.slot ? "Conjure a magia primeiro" : spent ? "Acabou na mochila" : "";
     const name = el("div", { className: "title" });
     name.append(title, info);
     const head = el("div", { className: "head" });
