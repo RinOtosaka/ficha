@@ -1,5 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Marcellus&family=Inter:wght@400;600;700&display=swap">
 <style>
   :root { color-scheme: dark; --bg:#16161c; --card:#1d1e27; --line:#2e303c; --dim:#8b8da0; --txt:#ececf2; --acc:#9d8cff; --sel:#2d2950; }
   * { box-sizing: border-box; }
@@ -124,6 +125,73 @@
   .chips label { padding:0 8px; font-size:11px; }
   nav button { padding:3px 2px; font-size:12px; }
   footer { padding:2px 10px; } footer summary { font-size:11px; } #log { max-height:36px; font-size:11px; } #log div { padding:1px 0; }
+  /* HUD: orbes, emblemas e tema escuro e dourado */
+  :root { --bg:#100d0c; --card:#1b1614; --line:#6b5530; --dim:#b6a88f; --txt:#f1e6d2; --acc:#e2bd72; --sel:#3a2c18; --gold:#a8864a; --serif:Marcellus,Georgia,serif; }
+  input,select,button,textarea { background:#1b1614; border-radius:4px; }
+  main { display:flex; flex-direction:column; padding:0 10px; }
+  #sheet { flex:1 0 auto; display:flex; flex-direction:column; }
+  #sheet > section { padding-bottom:10px; }
+  #hud { position:static; margin:0 0 8px; padding:10px 0 0; display:flex; flex-direction:column; gap:8px; }
+  #hud .row { margin:0; }
+  .orbs { display:flex; justify-content:space-between; align-items:center; gap:6px; }
+  .orb { position:relative; flex:none; width:112px; height:112px; border-radius:50%; border:4px solid var(--gold); display:flex; flex-direction:column; align-items:center; justify-content:center; overflow:hidden; font-size:12px; line-height:15px; }
+  .orb small { font-size:9px; color:var(--txt); }
+  .orb input { border:0; background:none; padding:0; text-align:center; }
+  .hp-orb { background:linear-gradient(to bottom,#2b1110 var(--empty,0%),#9c1b17 var(--empty,0%)); }
+  .hp-orb #hp { width:80px; font:32px var(--serif); height:34px; }
+  .hp-orb #hpmax { width:24px; font-size:12px; }
+  .hp-orb #hptemp { width:22px; font-size:12px; color:#bcdcff; }
+  .hp-orb label { color:#bcdcff; }
+  .mana-orb { background:linear-gradient(to bottom,#101a33 var(--empty,100%),#24489a var(--empty,100%)); }
+  .mana-orb b { font:34px var(--serif); line-height:38px; }
+  .who { flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; gap:2px; color:var(--dim); }
+  #name { flex:none; width:100%; text-align:center; font-family:var(--serif); font-size:21px; font-weight:400; color:var(--acc); padding:0; }
+  #level { width:34px; padding:0; border-color:transparent; background:none; font-size:14px; }
+  #klass { text-align:center; font:15px var(--serif); color:var(--acc); border-top:1px solid var(--line); border-bottom:1px solid var(--line); padding:4px 0; overflow-wrap:anywhere; }
+  #klass.empty { font:11px Inter,system-ui,sans-serif; color:var(--dim); }
+  .emblems { display:flex; justify-content:center; align-items:flex-start; gap:30px; }
+  .emblems > div { display:flex; flex-direction:column; align-items:center; gap:2px; min-width:62px; font-size:11px; color:var(--dim); }
+  .shield-e, .diamond-e, .ring-e { width:60px; height:60px; display:flex; align-items:center; justify-content:center; }
+  .shield-e { width:54px; position:relative; isolation:isolate; }
+  .shield-e::before, .shield-e::after { content:""; position:absolute; inset:0; z-index:-1; background:var(--gold); clip-path:polygon(50% 0,100% 14%,94% 68%,50% 100%,6% 68%,0 14%); }
+  .shield-e::after { inset:3px; background:var(--card); }
+  .shield-e #ac { width:44px; border:0; background:none; padding:0; font:24px var(--serif); }
+  .diamond-e { position:relative; isolation:isolate; }
+  .diamond-e::before { content:""; position:absolute; width:42px; height:42px; transform:rotate(45deg); border:3px solid var(--gold); background:var(--card); z-index:-1; }
+  .diamond-e #init { width:52px; height:52px; border:0; background:none; padding:0; font:22px var(--serif); }
+  .ring-e { border-radius:50%; border:3px double #6f93dd; background:#101a33; font:24px var(--serif); color:var(--txt); }
+  .hit { display:flex; gap:6px; }
+  .hit button { flex:1; height:42px; font-weight:600; border-color:var(--gold); color:#fff; }
+  #damage { background:#5e1512; } #heal { background:#24451f; }
+  #amount { width:72px; font-size:18px; font-weight:600; }
+  .seg { border-radius:4px; }
+  #pips { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px 12px; padding:6px 2px; border-top:1px solid var(--line); border-bottom:1px solid var(--line); font-size:15px; color:#9db8f0; }
+  #pips.martial { color:#f09a4a; font-size:14px; }
+  .facts { display:grid; grid-template-columns:1fr 1fr; gap:6px; margin-top:10px; }
+  .facts > div { background:var(--card); border:1px solid var(--line); border-radius:4px; padding:6px; text-align:center; color:var(--dim); font-size:11px; }
+  .facts b { display:block; font:22px var(--serif); color:var(--txt); }
+  nav { position:sticky; bottom:0; z-index:5; margin:auto -10px 0; background:var(--bg); border-top:1px solid var(--line); border-bottom:0; }
+  nav button { border:0; padding:9px 2px; font-size:12px; }
+  nav button.on { color:var(--acc); font-weight:600; }
+  h3, .title b, .group > summary { font-family:var(--serif); font-weight:400; color:var(--acc); }
+  .title b { font-size:17px; color:var(--txt); }
+  .head > button { background:#7a2f12; border-color:var(--acc); color:#fff3df; }
+  .rolls button { border-color:var(--gold); background:#2a211c; min-height:34px; }
+  /* queda (0 HP): o combate mostra só a resistência contra a morte */
+  .skull { display:none; width:50px; height:52px; }
+  #sheet.down .hp-orb { border-color:#d8392f; background:#2b1110; }
+  #sheet.down .hp-orb > :not(.skull, .fallen, small) { display:none; }
+  #sheet.down .skull { display:block; }
+  .fallen { display:none; color:#ff9a94; } #sheet.down .fallen { display:block; }
+  #sheet.down #pips, #sheet.down [data-pane=combat] > :not(#deathBox) { display:none; }
+  #sheet.down #deathBox { margin-top:0; border-color:#9c1b17; }
+  .death { justify-content:space-between; font:18px var(--serif); color:var(--txt); padding:4px 6px; }
+  .death > span:first-child { width:auto; }
+  .death > span:last-child { display:flex; gap:18px; padding-right:6px; }
+  .death input { width:22px; height:22px; margin:0; border-radius:0; transform:rotate(45deg); border:2px solid #6fbf6a; }
+  .death input:checked { background:#6fbf6a; border-color:#6fbf6a; }
+  #death-fail input { border-color:#d8392f; } #death-fail input:checked { background:#d8392f; }
+  #rollDeath { width:100%; height:48px; margin-top:8px; background:#7a1512; border-color:var(--acc); color:#fff3df; font:17px var(--serif); }
 </style>
 <main>
 <div id="msg">Carregando...</div>
@@ -132,19 +200,30 @@
 <footer><details open><summary>Últimas rolagens</summary><div id="log"></div></details></footer>
 <template id="tpl">
 <header id="hud">
-<div class="row top"><input id="name" placeholder="Nome do personagem"><label>Nível <input id="level" type="number" min="1" max="20"></label></div>
-<div class="stats">
-  <div class="hp"><small>HP</small><input id="hp" type="number" min="0" aria-label="HP atual">/<input id="hpmax" type="number" min="0" aria-label="HP máximo"><label>+ <input id="hptemp" type="number" min="0" aria-label="HP temporário"> temp.</label><div class="bar"><i id="hpbar"></i></div></div>
-  <div class="shield"><small>CA</small><input id="ac" type="number" aria-label="CA"></div>
-  <div><small>Prof.</small><b id="prof"></b></div>
-  <div><small>Perc.</small><b id="perc" title="Percepção passiva"></b></div>
+<div class="orbs">
+  <div class="orb hp-orb">
+    <small>HP</small>
+    <svg class="skull" viewBox="0 0 48 50" role="img" aria-label="Caído"><path fill="#f1e6d2" d="M24 2C12 2 4 10.5 4 21c0 6 2.6 10.4 7 13.2V42c0 2.2 1.8 4 4 4h18c2.2 0 4-1.8 4-4v-7.8c4.4-2.8 7-7.2 7-13.2C44 10.5 36 2 24 2z"/><ellipse cx="15.5" cy="23" rx="6" ry="6.5" fill="#2b1110"/><ellipse cx="32.5" cy="23" rx="6" ry="6.5" fill="#2b1110"/><path fill="#2b1110" d="M24 29l-3.5 7h7z"/><path stroke="#2b1110" stroke-width="2" d="M19 40v6M24 40v6M29 40v6"/></svg>
+    <span class="fallen">Caído</span>
+    <input id="hp" type="number" min="0" aria-label="HP atual">
+    <span>de <input id="hpmax" type="number" min="0" aria-label="HP máximo"></span>
+    <label>+<input id="hptemp" type="number" min="0" aria-label="HP temporário"></label>
+  </div>
+  <div class="who"><input id="name" placeholder="Nome" aria-label="Nome do personagem"><label>Nível <input id="level" type="number" min="1" max="20"></label></div>
+  <div class="orb mana-orb" id="mana"><b id="manaNow"></b><span id="manaText"></span></div>
 </div>
+<div id="klass"></div>
+<div class="emblems">
+  <div><span class="shield-e"><input id="ac" type="number" aria-label="CA"><small hidden></small></span><span id="acTag">CA</span></div>
+  <div><span class="diamond-e"><button id="init" title="Rolar iniciativa" aria-label="Rolar iniciativa"></button></span><span>Iniciativa</span></div>
+  <div><span class="ring-e" id="hudDc"></span><span>CD magia</span></div>
+</div>
+<div class="hit"><button id="damage">Dano</button><input id="amount" type="number" min="1" placeholder="0" aria-label="Valor de dano ou cura"><button id="heal">Cura</button></div>
 <div class="row">
   <div class="seg" id="mode"><button data-mode="">Normal</button><button data-mode="adv">Vantagem</button><button data-mode="dis">Desvant.</button></div>
-  <button id="init"></button>
 </div>
 <div class="row chips"><label><input id="inspiration" type="checkbox"> Inspiração</label><label class="gm"><input id="secret" type="checkbox"> Rolagem secreta</label></div>
-<nav><button data-tab="combat">Combate</button><button data-tab="res">Recursos</button><button data-tab="tests">Testes</button><button data-tab="lore">Lore</button><button data-tab="info">Ajustes</button></nav>
+<div id="pips"></div>
 </header>
 <section data-pane="combat">
   <h3>Ataques e magias</h3>
@@ -152,7 +231,7 @@
   <button id="addAction">+ Adicionar</button>
   <h3>Outros dados</h3>
   <div class="row"><input id="dice" placeholder="ex.: 1d8+3"><button id="rollDice">Rolar</button></div>
-  <details class="box group" data-k="morte"><summary>Resistência contra a morte</summary>
+  <details class="box group" id="deathBox"><summary>Resistência contra a morte</summary>
   <div class="death"><span>Sucessos</span><span id="death-success"></span></div>
   <div class="death"><span>Falhas</span><span id="death-fail"></span></div>
   <button id="rollDeath">Rolar resistência contra a morte</button>
@@ -185,6 +264,7 @@
   </div>
 </section>
 <section data-pane="tests">
+  <div class="facts"><div>Proficiência<b id="prof"></b></div><div>Percepção passiva<b id="perc"></b></div></div>
   <h3>Atributos <span>marque as salvaguardas proficientes</span></h3>
   <div id="abilities"></div>
   <h3>Perícias <span>P proficiente, E especialista</span></h3>
@@ -226,8 +306,9 @@
 <label class="row">Volume dos efeitos <input id="vol" type="range" min="0" max="100"></label>
 </details>
 <div id="backup"></div>
-  <small class="ver">Ficha versão 5.18.0</small>
+  <small class="ver">Ficha versão 5.22.0</small>
 </section>
+<nav><button data-tab="combat">Combate</button><button data-tab="res">Recursos</button><button data-tab="tests">Testes</button><button data-tab="lore">Lore</button><button data-tab="info">Ajustes</button></nav>
 </template>
 <script type="module">
 // o ?t= impede que o navegador use uma cópia antiga do sons.js
@@ -378,8 +459,57 @@ function update() {
   $("spellAtk").textContent = spellAttack() === null ? "–" : sign(spellAttack());
   $("prof").textContent = sign(prof());
   $("perc").textContent = 10 + skillBonus(["Percepção", "sab"]);
-  const ratio = sheet.hpmax ? sheet.hp / sheet.hpmax : 0;
-  Object.assign($("hpbar").style, { width: `${ratio * 100}%`, background: ratio > 0.5 ? "#5ac98a" : ratio > 0.25 ? "#e0b64a" : "#e06262" });
+  renderHud();
+}
+
+const isCaster = () => sheet.caster ?? Boolean(sheet.casting.ability || Object.values(sheet.slots).some((x) => x.max));
+const ROMAN = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"];
+const dots = (current, max) => "●".repeat(Math.min(current, max)) + "○".repeat(Math.max(0, max - current));
+
+// Orbes, faixa de classe, CD, linha de espaços/usos e estado de queda
+function renderHud() {
+  const caster = isCaster();
+  const empty = (node, ratio) => node.style.setProperty("--empty", `${100 - Math.round(Math.min(1, Math.max(0, ratio)) * 100)}%`);
+  empty(document.querySelector(".hp-orb"), sheet.hpmax ? sheet.hp / sheet.hpmax : 0);
+  const slots = caster ? ROMAN.map((label, i) => [label, sheet.slots[i + 1]]).filter(([, slot]) => slot?.max) : [];
+  const now = slots.reduce((sum, [, slot]) => sum + slot.current, 0), max = slots.reduce((sum, [, slot]) => sum + slot.max, 0);
+  empty($("mana"), max ? now / max : 0);
+  $("manaNow").textContent = now;
+  $("manaText").textContent = max ? `de ${max} magias` : "magias";
+  $("hudDc").textContent = caster ? spellDc() ?? "–" : 0;
+  const klass = String(sheet.lore.classe ?? "").trim();
+  $("klass").textContent = klass || "Preencha Classe(s) na aba Lore";
+  $("klass").classList.toggle("empty", !klass);
+  $("name").style.fontSize = sheet.name.length > 9 ? "15px" : "21px";
+  const items = caster
+    ? slots.map(([label, slot]) => `${label} ${dots(slot.current, slot.max)}`)
+    : sheet.resources.filter((r) => r.max && !r.slot).map((r) => `${r.name || "Sem nome"} ${r.max <= 6 ? dots(r.current, r.max) : `${r.current}/${r.max}`}`);
+  $("pips").replaceChildren(...items.map((text) => el("span", { textContent: text })));
+  $("pips").classList.toggle("martial", !caster);
+  $("pips").hidden = !items.length;
+  const down = sheet.hp <= 0 && sheet.hpmax > 0;
+  $("sheet").classList.toggle("down", down);
+  if (down) $("deathBox").open = true;
+}
+
+let amount = ""; // valor de dano/cura, sobrevive ao redesenho da ficha
+
+// Dano tira primeiro o HP temporário; cura não passa do máximo
+function changeHp(heal) {
+  const value = Math.trunc(Number($("amount").value)) || 0;
+  if (value <= 0) return warn("Digite o valor de dano ou cura.");
+  if (heal) {
+    if (sheet.hp <= 0) { sheet.death = { success: 0, fail: 0 }; showDeathMarks(); }
+    sheet.hp = Math.min(sheet.hpmax, sheet.hp + value);
+  } else {
+    const absorbed = Math.min(sheet.hptemp || 0, value);
+    if (absorbed) { sheet.hptemp -= absorbed; $("hptemp").value = sheet.hptemp; save("hptemp"); }
+    sheet.hp = Math.max(0, sheet.hp - (value - absorbed));
+  }
+  amount = $("amount").value = "";
+  $("hp").value = sheet.hp;
+  update();
+  save("hp");
 }
 
 // Avisos aparecem só para quem clicou e não entram no histórico
@@ -799,7 +929,7 @@ function renderResources() {
     };
     const set = (value) => {
       r.current = Math.max(0, r.max ? Math.min(value, r.max) : value);
-      show(); save(`r:${r.id}`);
+      show(); save(`r:${r.id}`); renderHud();
     };
     const titles = el("div", { className: "title" });
     titles.append(title, info);
@@ -852,6 +982,7 @@ function renderResources() {
     card.append(head, ...(uses.childElementCount ? [uses] : []), box);
     return card;
   }));
+  renderHud();
 }
 
 function rest(long) {
@@ -926,10 +1057,10 @@ function buildResources() {
     renderSlots();
   };
   // sem escolha salva, mostra se já houver atributo ou espaços
-  const caster = sheet.caster ?? Boolean(sheet.casting.ability || Object.values(sheet.slots).some((x) => x.max));
+  const caster = isCaster();
   $("caster").checked = caster;
   $("casterBox").hidden = !caster;
-  $("caster").onchange = () => { sheet.caster = $("caster").checked; $("casterBox").hidden = !sheet.caster; save(); };
+  $("caster").onchange = () => { sheet.caster = $("caster").checked; $("casterBox").hidden = !sheet.caster; update(); save(); };
   $("addResource").onclick = () => {
     const id = `r${Date.now()}`;
     sheet.resources.push({ id, name: "", max: 1, current: 1, rest: "long", note: "" });
@@ -968,7 +1099,7 @@ function buildLore() {
     for (const [key, text, type] of fields) {
       const input = type === "t" ? el("textarea", { rows: 4, maxLength: 4000 }) : el("input", { maxLength: 100 });
       input.value = sheet.lore[key] ?? "";
-      input.oninput = () => { sheet.lore = { ...sheet.lore, [key]: input.value }; save(); };
+      input.oninput = () => { sheet.lore = { ...sheet.lore, [key]: input.value }; renderHud(); save(); };
       const label = el("label", { textContent: text, className: type === "t" ? "wide" : "" });
       label.append(input);
       grid.append(label);
@@ -980,6 +1111,10 @@ function buildLore() {
   $("inspiration").onchange = () => { sheet.inspiration = $("inspiration").checked; save(); };
   $("hptemp").value = sheet.hptemp;
   $("hptemp").oninput = () => { sheet.hptemp = Math.max(0, Math.trunc(Number($("hptemp").value)) || 0); save("hptemp"); };
+  $("amount").value = amount;
+  $("amount").oninput = () => (amount = $("amount").value);
+  $("damage").onclick = () => changeHp(false);
+  $("heal").onclick = () => changeHp(true);
 }
 
 // Converte um save ou arquivo em uma ficha válida (sem dono nem "oculta", que são do token)
@@ -1254,7 +1389,7 @@ function build(players) {
     row.append(level, button(() => `${sign(skillBonus(skill))}  ${name} (${a.toUpperCase()})`, () => d20(name, skillBonus(skill))));
     $("skills").append(row);
   }
-  labels.push([$("init"), () => `Iniciativa ${sign(mod("des"))}`]);
+  labels.push([$("init"), () => sign(mod("des"))]);
   $("init").onclick = () => rollInit();
   // controles de modo, rolagem secreta e abas
   const pick = (selector, key, value) => document.querySelectorAll(selector).forEach((n) => n.classList.toggle("on", n.dataset[key] === value));
@@ -1453,7 +1588,7 @@ async function render() {
   });
   $("tokenHide").checked = item.visible === false;
   $("tokenHide").onchange = () => { const hide = $("tokenHide").checked; toToken((i) => (i.visible = !hide)); };
-  $("ac").parentElement.querySelector("small").textContent = ac ? "CA · OWL" : "CA"; // mostra se há um tracker ligado
+  $("acTag").textContent = ac ? "CA · OWL" : "CA"; // mostra se há um tracker ligado
   $("hp").parentElement.querySelector("small").textContent = bar ? "HP · OWL" : "HP";
   const current = sheet, saveCurrent = save;
   $("backup").append(backupPanel(current, (loaded) => {
