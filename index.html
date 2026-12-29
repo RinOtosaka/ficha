@@ -163,6 +163,12 @@
   <h3>Dados de vida · descanso curto</h3>
   <div id="hdRows"></div>
   <details class="box"><summary>Editar dados de vida (multiclasse)</summary><div id="hdEdit"></div><small id="hdSum"></small></details>
+  <details class="box" data-k="bag" id="bagBox">
+    <summary>Mochila <span id="bagCount"></span></summary>
+    <div id="coins" style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:8px 0"></div>
+    <div id="bag"></div>
+    <button id="addItem">+ Item</button>
+  </details>
   <h3>Habilidades</h3>
   <div id="resources"></div>
   <button id="addResource">+ Adicionar habilidade</button>
@@ -235,7 +241,7 @@ const $ = (id) => document.getElementById(id);
 const sign = (n) => (n >= 0 ? `+${n}` : `${n}`);
 const die = (sides) => 1 + Math.floor(Math.random() * sides);
 const KEY = "com.exemplo.ficha/sheet";
-const blank = () => ({ name: "", level: 1, hp: 10, hpmax: 10, ac: 10, scores: {}, saves: {}, skills: {}, actions: [], resources: [], slots: {}, hd: {}, hptemp: 0, inspiration: false, lore: {}, casting: { ability: "", dc: 0, atk: 0, note: "" }, death: { success: 0, fail: 0 }, hidden: false, owner: "" });
+const blank = () => ({ name: "", level: 1, hp: 10, hpmax: 10, ac: 10, scores: {}, saves: {}, skills: {}, actions: [], bag: [], coins: {}, resources: [], slots: {}, hd: {}, hptemp: 0, inspiration: false, lore: {}, casting: { ability: "", dc: 0, atk: 0, note: "" }, death: { success: 0, fail: 0 }, hidden: false, owner: "" });
 const HP_KEY = "com.owl-trackers/trackers";
 // Número do Owl Trackers chamado CA (ou AC)
 const isAc = (t) => ["ca", "ac"].includes(t.name?.trim().toLowerCase());
@@ -497,6 +503,74 @@ function announceDice(label, expression, crit, type) {
   return true;
 }
 
+const openNotes = new Set();
+const bagItem = (action) => sheet.bag.find((b) => b.id === action.item);
+
+// Tira 1 do item ligado ao ataque; devolve false se acabou
+function spendItem(action) {
+  const item = bagItem(action);
+  if (!item) return true;
+  if (item.qty <= 0) { warn(`Sem ${item.name || "item"} na mochila.`); return false; }
+  item.qty--;
+  renderBag(); renderActions(); save();
+  return true;
+}
+
+function renderBag() {
+  $("bagCount").textContent = sheet.bag.length ? `(${sheet.bag.length})` : "";
+  $("bag").replaceChildren(...sheet.bag.map((item) => {
+    const name = el("input", { value: item.name, placeholder: "Nome do item", maxLength: 40 });
+    name.style.cssText = "flex:1;min-width:0";
+    name.oninput = () => { item.name = name.value; save(); };
+    name.onchange = () => renderActions();
+    const qty = el("input", { type: "number", min: 0, max: 9999, value: item.qty });
+    qty.style.cssText = "width:52px;text-align:center";
+    const set = (n) => {
+      item.qty = Math.min(9999, Math.max(0, Math.trunc(Number(n)) || 0));
+      qty.value = item.qty;
+      renderActions(); save();
+    };
+    qty.onchange = () => set(qty.value);
+    const row = el("div");
+    row.style.cssText = "display:flex;gap:4px;align-items:center;margin-bottom:4px";
+    row.append(name,
+      el("button", { textContent: "−", onclick: () => set(item.qty - 1) }), qty,
+      el("button", { textContent: "+", onclick: () => set(item.qty + 1) }),
+      el("button", { textContent: "✎", title: "Notas", onclick: () => { openNotes.has(item.id) ? openNotes.delete(item.id) : openNotes.add(item.id); renderBag(); } }),
+      el("button", { textContent: "✕", title: "Apagar item", onclick: () => {
+        sheet.bag = sheet.bag.filter((b) => b !== item);
+        for (const a of sheet.actions) if (a.item === item.id) a.item = "";
+        renderBag(); renderActions(); save();
+      } }));
+    const box = el("div");
+    box.append(row);
+    if (openNotes.has(item.id)) {
+      const note = el("input", { value: item.note, placeholder: "Notas", maxLength: 200 });
+      note.style.cssText = "width:100%;margin-bottom:6px";
+      note.oninput = () => { item.note = note.value; save(); };
+      box.append(note);
+    }
+    return box;
+  }));
+}
+
+function buildBag() {
+  for (const k of ["pc", "pp", "pe", "po", "pl"]) {
+    const input = el("input", { type: "number", min: 0, value: sheet.coins[k] || 0 });
+    input.style.cssText = "width:100%;min-width:0;text-align:center";
+    input.oninput = () => { sheet.coins = { ...sheet.coins, [k]: Math.max(0, Math.trunc(Number(input.value)) || 0) }; save(); };
+    const label = el("label", { textContent: k.toUpperCase() });
+    label.append(input);
+    $("coins").append(label);
+  }
+  $("addItem").onclick = () => {
+    if (sheet.bag.length >= 60) return warn("A mochila chegou a 60 itens.");
+    sheet.bag.push({ id: `b${Date.now()}`, name: "", qty: 1, note: "" });
+    renderBag(); renderActions(); save();
+  };
+  renderBag();
+}
+
 function renderActions() {
   $("actions").replaceChildren(...sheet.actions.map((action) => {
     const key = `${tokenId}:${action.id}`;
@@ -509,6 +583,7 @@ function renderActions() {
       if (bonus === null) return warn("Escolha o atributo de conjuração na aba Recursos.");
       if (Number.isNaN(bonus)) return warn("Preencha o bônus de ataque com um número, como 5, ou com a palavra magia.");
       if (action.slot) { casts.set(key, { ...state, atk: state.atk - 1 }); renderActions(); }
+      else if (!spendItem(action)) return;
       d20(`${action.name || "Ataque"} (ataque)`, bonus);
     };
     const damage = (crit) => {
@@ -524,19 +599,22 @@ function renderActions() {
       title.textContent = action.name || "Sem nome";
       const bonus = action.bonus.trim();
       info.textContent = [bonus && (norm(bonus) === "magia" ? "ataque mágico" : `ataque ${/^\d/.test(bonus) ? "+" : ""}${bonus}`), action.dice.trim(), action.note.trim()].filter(Boolean).join(" · ");
+      const item = bagItem(action);
+      if (item) info.textContent += `${info.textContent ? " · " : ""}${item.name || "item"}: ${item.qty}`;
     };
     show();
+    const empty = bagItem(action)?.qty === 0;
     const hit = !action.slot || Boolean(state), atk = !action.slot || state?.atk > 0;
     const tip = action.slot ? "Conjure a magia primeiro" : "";
     const name = el("div", { className: "title" });
     name.append(title, info);
     const head = el("div", { className: "head" });
     head.append(name, el("button", action.slot
-      ? { textContent: `Conjurar ${action.slot}º`, onclick: () => { if (cast(action.name, action.slot, action.note)) { addEffect(action, "Magia"); casts.set(key, { atk: hits(), dmg: hits() }); renderActions(); } } }
+      ? { textContent: `Conjurar ${action.slot}º`, disabled: empty, onclick: () => { if (cast(action.name, action.slot, action.note)) { spendItem(action); addEffect(action, "Magia"); casts.set(key, { atk: hits(), dmg: hits() }); renderActions(); } } }
       : { textContent: "Anunciar", onclick: () => { addEffect(action, "Ataque"); send(`usa ${action.name}${action.note ? `: ${action.note}` : ""}`); } }));
     const buttons = el("div", { className: "rolls" });
     buttons.append(
-      el("button", { textContent: state && hits() > 1 ? `Atacar (${state.atk})` : "Atacar", onclick: attack, disabled: !atk, title: atk ? "" : tip }),
+      el("button", { textContent: state && hits() > 1 ? `Atacar (${state.atk})` : "Atacar", onclick: attack, disabled: !atk || (!action.slot && empty), title: !action.slot && empty ? "Acabou na mochila" : atk ? "" : tip }),
       el("button", { textContent: state && hits() > 1 ? `Dano (${state.dmg})` : "Dano/Cura", onclick: () => damage(false), disabled: !hit, title: hit ? "" : tip }),
       el("button", { textContent: "Crítico", onclick: () => damage(true), disabled: !hit, title: hit ? "" : tip }));
     const box = el("details", { open: openActions.has(action.id) });
@@ -560,6 +638,11 @@ function renderActions() {
       count.onchange = () => { casts.delete(key); renderActions(); };
       form.append(field("Ataques por conjuração", count));
     }
+    const uses = el("select");
+    uses.append(new Option("Nada", ""), ...sheet.bag.map((b) => new Option(`${b.name || "Sem nome"} (${b.qty})`, b.id)));
+    uses.value = bagItem(action) ? action.item : "";
+    uses.onchange = () => { action.item = uses.value; renderActions(); save(); };
+    form.append(field("Gasta 1 da mochila", uses, true));
     const rounds = el("input", { type: "number", min: 0, value: action.rounds || "", placeholder: "0 = não aparece" });
     rounds.oninput = () => { action.rounds = Math.max(0, Math.trunc(Number(rounds.value)) || 0); save(); };
     form.append(field("Rodadas na iniciativa", rounds));
@@ -878,9 +961,14 @@ function normalize(raw) {
     skills: isObject(raw.skills) ? raw.skills : {},
     actions: raw.actions.filter(isObject).map((a, i) => ({
       id: text(a.id) || `${Date.now()}-${i}`,
-      name: text(a.name), bonus: text(a.bonus), dice: text(a.dice), note: text(a.note), type: text(a.type), hits: Math.min(20, Math.max(1, Math.trunc(number(a.hits, 1)))), slot: Math.min(9, Math.max(0, Math.trunc(number(a.slot, 0)))), rounds: Math.max(0, Math.trunc(number(a.rounds, 0))),
+      name: text(a.name), bonus: text(a.bonus), dice: text(a.dice), note: text(a.note), type: text(a.type), item: text(a.item), hits: Math.min(20, Math.max(1, Math.trunc(number(a.hits, 1)))), slot: Math.min(9, Math.max(0, Math.trunc(number(a.slot, 0)))), rounds: Math.max(0, Math.trunc(number(a.rounds, 0))),
     })),
   };
+  data.bag = (Array.isArray(raw.bag) ? raw.bag : []).filter(isObject).slice(0, 60).map((b, i) => ({
+    id: text(b.id) || `b${Date.now()}-${i}`, name: text(b.name).slice(0, 40), note: text(b.note).slice(0, 200),
+    qty: Math.min(9999, Math.max(0, Math.trunc(number(b.qty, 0)))),
+  }));
+  data.coins = Object.fromEntries(["pc", "pp", "pe", "po", "pl"].map((k) => [k, Math.max(0, Math.trunc(number(raw.coins?.[k], 0)))]));
   data.resources = (Array.isArray(raw.resources) ? raw.resources : []).filter(isObject).map((r, i) => ({
     id: text(r.id) || `r${Date.now()}-${i}`, name: text(r.name), note: text(r.note), dice: text(r.dice), type: text(r.type),
     slot: Math.min(9, Math.max(0, Math.trunc(number(r.slot, 0)))), max: Math.max(0, number(r.max, 0)), current: Math.max(0, number(r.current, 0)),
@@ -1081,6 +1169,7 @@ function build(players) {
     renderActions(); save();
   };
   renderActions();
+  buildBag();
   buildResources();
   buildLore();
   // Marcar a caixa N preenche até N; desmarcar apaga dela em diante
