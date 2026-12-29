@@ -298,6 +298,7 @@
   #hud.compact .orb-hp input { width: 46px; }
   #hud.compact .hp-actions button { padding: 4px; }
   #hud.compact .box-stat input, #hud.compact .box-stat b { font-size: 16px; }
+  .orb-sub input { width: 3ch; box-sizing: content-box; border: 0; background: none; padding: 0; font-size: 13px; }
 </style>
 <main>
 <div id="msg">Carregando...</div>
@@ -324,9 +325,8 @@
     <div class="orb">
       <div class="orb-fill" id="hpbar"></div>
       <div class="orb-hp"><input id="hp" type="number" min="0" aria-label="HP atual"></div>
-      <div class="orb-sub">de <span id="hpmaxLabel"></span></div>
+      <div class="orb-sub">de <input id="hpmax" type="number" min="0" aria-label="HP máximo"></div>
       <div class="orb-temp">+<input id="hptemp" type="number" min="0" aria-label="HP temporário">&nbsp;temp.</div>
-      <input id="hpmax" type="number" min="0" aria-label="HP máximo" hidden>
     </div>
     <div class="box-stat"><small>CD</small><b id="spellDcHud">–</b></div>
   </div>
@@ -433,7 +433,7 @@
     <label class="row">Volume dos efeitos <input id="vol" type="range" min="0" max="100"></label>
   </details>
   <div id="backup"></div>
-  <small class="ver">Ficha versão 5.22.0</small>
+  <small class="ver">Ficha versão 5.22.2</small>
 </section>
 </template>
 <script type="module">
@@ -451,12 +451,15 @@ const die = (sides) => 1 + Math.floor(Math.random() * sides);
 const KEY = "com.exemplo.ficha/sheet";
 const blank = () => ({ name: "", level: 1, hp: 10, hpmax: 10, ac: 10, scores: {}, saves: {}, skills: {}, actions: [], bag: [], coins: {}, lit: "", resources: [], slots: {}, hd: {}, hptemp: 0, inspiration: false, lore: {}, casting: { ability: "", dc: 0, atk: 0, note: "" }, death: { success: 0, fail: 0 }, hidden: false, owner: "" });
 const HP_KEY = "com.owl-trackers/trackers";
+// Número do Owl Trackers chamado CA (ou AC)
 const isAc = (t) => ["ca", "ac"].includes(t.name?.trim().toLowerCase());
 const acTracker = (list) => (Array.isArray(list) ? list.find(isAc) ?? null : null);
+// Barra de vida do Owl Trackers: só a barra chamada HP
 function hpBar(list) {
   if (!Array.isArray(list)) return null;
   return list.find((t) => t.variant === "value-max" && t.name?.trim().toLowerCase() === "hp") ?? null;
 }
+// Ligação por nome: ignora maiúsculas e acentos. Vale para Number ou Bar do Owl Trackers
 const norm = (v) => String(v ?? "").normalize("NFD").replace(/\p{M}/gu, "").trim().toLowerCase();
 function linked(list, name) {
   const key = norm(name);
@@ -464,6 +467,7 @@ function linked(list, name) {
   return list.find((t) => ["value", "value-max"].includes(t.variant) && norm(t.name) === key) ?? null;
 }
 const slotName = (level) => `Magia ${level}`;
+// o que vem do Owl vale sobre o que está salvo na ficha
 function pull(entry, t) {
   if (!t) return;
   if (t.variant === "value-max") entry.max = Math.max(0, Number(t.max) || 0);
@@ -475,30 +479,34 @@ function push(entry, t) {
   t.value = entry.current;
   if (t.variant === "value-max") t.max = entry.max;
 }
+// Conjurador completo (PHB 2014): espaços de 1º a 9º por nível
 const WIZARD = ["2","3","42","43","432","433","4331","4332","43331","43332","433321","433321","4333211","4333211","43332111","43332111","433321111","433331111","433332111","433332211"];
-let owl = [];
+let owl = []; // trackers do token mostrado
 let slotsOpen = false;
+// magias conjuradas e ainda não resolvidas (sobrevive ao redesenho da ficha)
 const casts = new Map();
 let tokenId = "";
 const openActions = new Set();
 const clone = (v) => JSON.parse(JSON.stringify(v));
 let sheet, save, isGM, me, lastId = null, signature = "";
-let labels = [];
+let labels = []; // atualizam os bônus nos botões
 let backupOpen = true;
 const groups = new Map();
-let mode = "", tab = "combat", secret = false;
-const SAVES_KEY = "ficha-saves";
+let mode = "", tab = "combat", secret = false; // sobrevivem ao redesenho da ficha
+const SAVES_KEY = "ficha-saves"; // fichas salvas neste navegador
 
 const mod = (a) => Math.floor(((sheet.scores[a] ?? 10) - 10) / 2);
+// PHB 2014: ataque = proficiência + mod.; CD = 8 + o mesmo. "Extra" soma itens e outros livros.
 const spellBase = () => (sheet.casting.ability ? prof() + mod(sheet.casting.ability) : null);
 const spellAttack = () => (spellBase() === null ? null : spellBase() + sheet.casting.atk);
 const spellDc = () => (spellBase() === null ? null : 8 + spellBase() + sheet.casting.dc);
 const DICE = [6, 8, 10, 12];
 const level = () => Math.min(20, Math.max(1, Math.trunc(sheet.level) || 1));
+// Dados por tipo: { n: total, used: gastos }. Sem configuração, um só tipo que acompanha o nível.
 function hdData() {
   const hd = sheet.hd ?? {};
   if (hd.n) return { n: { ...hd.n }, used: { ...hd.used } };
-  const d = hd.die ?? 8;
+  const d = hd.die ?? 8; // fichas da versão anterior
   return { n: { [d]: level() }, used: { [d]: hd.used ?? 0 } };
 }
 const hdLeft = (hd, d) => Math.max(0, (hd.n[d] ?? 0) - (hd.used[d] ?? 0));
@@ -528,6 +536,8 @@ const prof = () => 2 + Math.floor((Math.max(1, sheet.level) - 1) / 4);
 const saveBonus = (a) => mod(a) + (sheet.saves[a] ? prof() : 0);
 const skillBonus = ([name, a]) => mod(a) + prof() * (sheet.skills[name] ?? 0);
 
+// Cada ficha renderizada tem o próprio salvamento, preso ao seu token.
+// O Owl Trackers só é alterado quando o HP ou a CA foram editados na ficha.
 function saver(id, data) {
   let timer, changed = {};
   const schedule = (field) => {
@@ -562,6 +572,7 @@ async function write(id, data, changed = {}) {
   }
 }
 
+// HP máximo nunca negativo; HP atual entre 0 e o máximo
 function clampHp(data) {
   data.hpmax = Math.max(0, Number(data.hpmax) || 0);
   data.hp = Math.min(Math.max(0, Number(data.hp) || 0), data.hpmax);
@@ -605,10 +616,12 @@ function update() {
   renderHudSlots();
 }
 
+// Avisos aparecem só para quem clicou e não entram no histórico
 function warn(text) {
   return OBR.broadcast.sendMessage("com.exemplo.ficha/warn", text, { destination: "LOCAL" });
 }
 
+// [dados] + mod. = total
 function formatRoll(dice, bonus, total, minus = []) {
   const parts = [];
   if (dice.length) parts.push(`[${dice.join(", ")}]`);
@@ -619,10 +632,12 @@ function formatRoll(dice, bonus, total, minus = []) {
 
 async function send(text) {
   const message = `${sheet.name || "Personagem"} · ${text}`;
+  // rolagem secreta: notificação e histórico só para o mestre
   const destination = isGM && secret ? "LOCAL" : "ALL";
   await OBR.broadcast.sendMessage("com.exemplo.ficha/roll", message, { destination });
 }
 
+// Liga com a extensão de iniciativa (SIT), gravando no token
 async function toToken(change) {
   try {
     await OBR.scene.items.updateItems([tokenId], (items) => items.forEach(change));
@@ -632,6 +647,7 @@ async function toToken(change) {
   }
 }
 
+// Põe (ou renova) o efeito na tabela de iniciativa, se tiver duração
 function addEffect(source, fallback) {
   if (!source.rounds) return;
   toToken((item) => {
@@ -660,6 +676,7 @@ function showDeathMarks() {
   }
 }
 
+// D&D 5e 2014: 10+ é sucesso, 1 natural são duas falhas, 20 natural recupera 1 HP
 function deathSave() {
   if (sheet.hp > 0) return warn("Só se rola resistência contra a morte com 0 HP.");
   if (sheet.death.fail >= 3) return warn("O personagem já tem 3 falhas.");
@@ -688,6 +705,9 @@ function deathSave() {
   send(`Resistência contra a morte${tag}: ${formatRoll(rolls, 0, value)} · ${outcome}`);
 }
 
+// Aceita somas como 1d8+2d6+3. No crítico, dobra a quantidade de dados.
+// Com vantagem ou desvantagem, cada grupo somado rola ao menos 2 dados e vale só o maior ou o menor
+// (no crítico, duas vezes). Dados subtraídos são sempre somados entre si.
 function rollDice(expression, crit = false, mode = "") {
   const text = String(expression).replace(/\s/g, "").toLowerCase();
   if (!/^(\d{0,2}d\d{1,3}|\d{1,3})([+-](\d{0,2}d\d{1,3}|\d{1,3}))*$/.test(text)) return null;
@@ -720,6 +740,7 @@ function announceDice(label, expression, crit, type) {
 const openNotes = new Set();
 const bagItem = (action) => sheet.bag.find((b) => b.id === action.item);
 
+// Tira 1 do item ligado ao ataque; devolve false se acabou
 function spendItem(action) {
   const item = bagItem(action);
   if (!item) return true;
@@ -729,7 +750,8 @@ function spendItem(action) {
   return true;
 }
 
-let luzesMesa = LUZES;
+let luzesMesa = LUZES; // inclui os tipos de luz criados na mesa
+// sem escolha feita, o nome do item sugere a luz (Tocha, Vela, Lampião...)
 const itemLight = (item) => item.light ?? Object.keys(LUZES).find((k) => k !== "nenhuma" && norm(item.name).startsWith(norm(LUZES[k][0].split(" ")[0]))) ?? "";
 const isLit = (item) => sheet.lit === item.id && sheet.vision?.on === true && sheet.vision.luz === itemLight(item);
 
@@ -751,7 +773,7 @@ function renderBag() {
     qty.style.cssText = "width:52px;text-align:center";
     const light = itemLight(item), lit = Boolean(light) && isLit(item);
     const use = el("button", { textContent: lit ? "Apagar" : "Usar", disabled: !lit && item.qty <= 0, onclick: () => {
-      if (lit) {
+      if (lit) { // apagar a luz não devolve nem gasta item
         setLight("nenhuma", "");
         send(`apaga ${item.name || "a luz"}`);
         renderBag(); save();
@@ -788,12 +810,13 @@ function renderBag() {
       select.onchange = () => { item.light = select.value; renderBag(); save(); };
       box.append(field("Ao usar, acende", select, true));
       box.append(note, el("button", { textContent: "Apagar item", onclick: () => {
-        if (isLit(item)) setLight("nenhuma", "");
+        if (isLit(item)) setLight("nenhuma", ""); // apagar o item também apaga a luz dele
         sheet.bag = sheet.bag.filter((b) => b !== item);
         for (const a of sheet.actions) if (a.item === item.id) a.item = "";
         renderBag(); renderActions(); save();
       } }));
     }
+    // quem só pode ler a ficha não usa nem altera a mochila
     if (!isGM && sheet.owner !== me) box.querySelectorAll("input, select, button").forEach((n) => (n.disabled = true));
     return box;
   }));
@@ -820,10 +843,11 @@ function buildBag() {
 function renderActions() {
   $("actions").replaceChildren(...sheet.actions.map((action) => {
     const key = `${tokenId}:${action.id}`;
-    const state = casts.get(key);
+    const state = casts.get(key); // o que ainda pode ser rolado desta conjuração
     const hits = () => Math.min(20, Math.max(1, Math.trunc(Number(action.hits)) || 1));
     const attack = () => {
       const text = action.bonus.trim();
+      // magia sem bônus escrito (ou com "magia") usa o ataque mágico da ficha
       const bonus = norm(text) === "magia" || (!text && action.slot) ? spellAttack() : text ? Number(text) : NaN;
       if (bonus === null) return warn("Escolha o atributo de conjuração na aba Recursos.");
       if (Number.isNaN(bonus)) return warn("Preencha o bônus de ataque com um número, como 5, ou com a palavra magia.");
@@ -834,6 +858,7 @@ function renderActions() {
     const damage = (crit) => {
       if (!announceDice(action.name, action.dice, crit, action.type)) return;
       if (!action.slot) return;
+      // cada rolagem de dano gasta um dos ataques; no último, encerra a conjuração
       if (state.dmg > 1) casts.set(key, { ...state, dmg: state.dmg - 1 });
       else casts.delete(key);
       renderActions();
@@ -913,6 +938,7 @@ function showHp() {
   update();
 }
 
+// PHB 2014: dado de vida + mod. de Constituição (mínimo 0 por dado)
 function spendHitDie(d) {
   const hd = hdData();
   if (!hdLeft(hd, d)) return warn(`Sem dados de vida d${d} disponíveis.`);
@@ -937,6 +963,7 @@ function slotSelect(item, changed) {
   return select;
 }
 
+// gasta 1 espaço do nível; avisa e não faz nada se não houver
 function spendSlot(n) {
   const slot = sheet.slots[n];
   if (!slot?.current) { warn(`Sem espaços de magia de ${n}º nível.`); return false; }
@@ -970,16 +997,18 @@ function renderSlots() {
   }
   $("slots").replaceChildren(...(rows.length ? rows : [el("small", { textContent: "Nenhum espaço configurado." })]));
   renderHudSlots();
-  renderResources();
+  renderResources(); // as habilidades mostram quantos espaços restam
 }
 
 function setSlot(n, max) {
   const old = sheet.slots[n] ?? { max: 0, current: 0 };
   const value = Math.min(20, Math.max(0, Math.trunc(max) || 0));
+  // mantém a quantidade já gasta
   sheet.slots[n] = { max: value, current: Math.max(0, value - (old.max - old.current)) };
   save(`s:${n}`);
 }
 
+// gasta o uso (ou o espaço) e, se houver dado, rola na mesma mensagem
 function useResource(r, set) {
   const roll = r.dice?.trim() ? rollDice(r.dice, false, mode) : null;
   if (r.dice?.trim() && !roll) return warn("Use o formato 2d6+3.");
@@ -1028,7 +1057,7 @@ function renderResources() {
     box.ontoggle = () => (box.open ? openActions.add(r.id) : openActions.delete(r.id));
     const name = el("input", { value: r.name, placeholder: "Nome (igual ao do Owl para ligar)" });
     name.oninput = () => { r.name = name.value; show(); save(); };
-    name.onchange = () => setTimeout(refresh, 600);
+    name.onchange = () => setTimeout(refresh, 600); // puxa o valor do tracker recém-ligado
     const max = el("input", { type: "number", min: 0, value: r.max });
     max.oninput = () => {
       const value = Math.max(0, Math.trunc(Number(max.value)) || 0);
@@ -1036,7 +1065,7 @@ function renderResources() {
       r.max = value;
       show(); save(`r:${r.id}`);
     };
-    max.onchange = () => renderResources();
+    max.onchange = () => renderResources(); // mostra ou esconde o contador
     const rest = el("select");
     rest.append(new Option("Recupera no descanso curto ou longo", "short"), new Option("Recupera só no descanso longo", "long"), new Option("Não recupera com descanso", "none"));
     rest.value = r.rest;
@@ -1071,10 +1100,11 @@ function rest(long) {
   if (long) {
     if (sheet.hp < 1) return warn("Para o descanso longo é preciso ter ao menos 1 HP.");
     sheet.hp = sheet.hpmax;
-    sheet.hptemp = 0;
+    sheet.hptemp = 0; // HP temporário acaba no descanso longo
     $("hptemp").value = 0;
     save("hptemp");
     sheet.death = { success: 0, fail: 0 };
+    // recupera metade do total de dados (mínimo 1), começando pelos maiores
     const hd = hdData();
     let back = Math.max(1, Math.floor(DICE.reduce((sum, d) => sum + (hd.n[d] ?? 0), 0) / 2));
     for (const d of [...DICE].reverse()) {
@@ -1130,12 +1160,14 @@ function buildResources() {
   $("slotBox").ontoggle = () => (slotsOpen = $("slotBox").open);
   $("wizard").onclick = () => {
     if (!sheet.casting.ability) { $("castAbility").value = "int"; set("ability", "int"); }
+    // só define d6 se os dados ainda não foram configurados (não apaga multiclasse)
     if (!sheet.hd.n) sheet.hd = { die: 6, used: sheet.hd.used ?? 0 };
     renderHd();
     const table = WIZARD[Math.min(20, Math.max(1, Math.trunc(sheet.level) || 1)) - 1];
     inputs.forEach((input, i) => { input.value = Number(table[i] ?? 0); setSlot(i + 1, Number(input.value)); });
     renderSlots();
   };
+  // sem escolha salva, mostra se já houver atributo ou espaços
   const caster = sheet.caster ?? Boolean(sheet.casting.ability || Object.values(sheet.slots).some((x) => x.max));
   $("caster").checked = caster;
   $("casterBox").hidden = !caster;
@@ -1146,6 +1178,7 @@ function buildResources() {
     openActions.add(id);
     renderResources(); save();
   };
+  // dois cliques, para não descansar sem querer
   for (const [id, long] of [["shortRest", false], ["longRest", true]]) {
     const node = $(id), label = node.textContent;
     let armed;
@@ -1158,6 +1191,7 @@ function buildResources() {
   }
 }
 
+// [chave, rótulo, tipo]: "s" = linha curta, "t" = texto longo
 const LORE = [
   ["Identidade", [["classe","Classe(s)"],["raca","Raça"],["antecedente","Antecedente"],["alinhamento","Alinhamento"],["jogador","Nome do jogador"],["xp","Pontos de experiência"],["deslocamento","Deslocamento"],["tamanho","Tamanho"]]],
   ["Aparência", [["idade","Idade"],["altura","Altura"],["peso","Peso"],["olhos","Cor dos olhos"],["pele","Cor da pele"],["cabelo","Cor do cabelo"]]],
@@ -1188,8 +1222,28 @@ function buildLore() {
   $("inspiration").onchange = () => { sheet.inspiration = $("inspiration").checked; save(); };
   $("hptemp").value = sheet.hptemp;
   $("hptemp").oninput = () => { sheet.hptemp = Math.max(0, Math.trunc(Number($("hptemp").value)) || 0); save("hptemp"); };
+  const applyDelta = (heal) => {
+    const amt = Math.max(0, Math.trunc(Number($("hpDelta").value)) || 0);
+    if (!amt) return;
+    if (heal) {
+      sheet.hp = Math.min(sheet.hpmax, sheet.hp + amt);
+      if (sheet.hp > 0) sheet.death = { success: 0, fail: 0 };
+    } else {
+      const temp = sheet.hptemp || 0;
+      const absorbed = Math.min(temp, amt);
+      sheet.hptemp = temp - absorbed;
+      sheet.hp = Math.max(0, sheet.hp - (amt - absorbed));
+      $("hptemp").value = sheet.hptemp;
+    }
+    showHp();
+    save("hp");
+    if (!heal) save("hptemp");
+  };
+  $("btnDmg").onclick = () => applyDelta(false);
+  $("btnHeal").onclick = () => applyDelta(true);
 }
 
+// Converte um save ou arquivo em uma ficha válida (sem dono nem "oculta", que são do token)
 function normalize(raw) {
   const isObject = (v) => v !== null && typeof v === "object" && !Array.isArray(v);
   if (!isObject(raw) || !isObject(raw.scores) || !Array.isArray(raw.actions)) return null;
@@ -1256,6 +1310,7 @@ function writeSaves(saves) {
   } catch { return false; }
 }
 
+// Painel de salvar/carregar. Sem "current" (token vazio), mostra só o carregamento.
 function backupPanel(current, load) {
   const status = el("div", { className: "backup" });
   const say = (text) => (status.textContent = text);
@@ -1264,6 +1319,7 @@ function backupPanel(current, load) {
     node.append(...nodes);
     return node;
   };
+  // Botão que exige um segundo clique (o iframe do Owlbear pode bloquear confirm())
   const confirmButton = (label, ready, action) => {
     let armed;
     const node = el("button", { textContent: label });
@@ -1345,6 +1401,7 @@ function backupPanel(current, load) {
       } })));
   }
 
+  // Sobre uma ficha existente, carregar pede confirmação
   const loadButton = current
     ? confirmButton("Carregar", picked, loadSaved)
     : el("button", { textContent: "Carregar", onclick: () => (picked() ? loadSaved() : say("Escolha uma ficha salva.")) });
@@ -1367,6 +1424,7 @@ function el(tag, props = {}) {
   return Object.assign(document.createElement(tag), props);
 }
 
+// campo do formulário "Editar", com o rótulo em cima
 function field(text, control, wide) {
   const label = el("label", { textContent: text, className: wide ? "wide" : "" });
   label.append(control);
@@ -1388,11 +1446,12 @@ function build(players) {
       save(id === "ac" ? "ac" : undefined);
     };
   }
+  // O HP é corrigido só ao terminar de digitar: "2" no meio de "25" não pode reduzir o HP atual
   for (const id of ["hp", "hpmax"]) {
     $(id).value = sheet[id];
     $(id).onchange = () => {
       const valid = $(id).value !== "";
-      $(id).blur();
+      $(id).blur(); // permite redesenhar quando os temporários absorverem o dano
       if (valid) sheet[id] = Number($(id).value);
       clampHp(sheet);
       $("hp").value = sheet.hp;
@@ -1401,26 +1460,6 @@ function build(players) {
       if (valid) save("hp");
     };
   }
-  const applyDelta = (heal) => {
-    const amt = Math.max(0, Math.trunc(Number($("hpDelta").value)) || 0);
-    if (!amt) return;
-    if (heal) {
-      sheet.hp = Math.min(sheet.hpmax, sheet.hp + amt);
-      if (sheet.hp > 0) sheet.death = { success: 0, fail: 0 };
-    } else {
-      const temp = sheet.hptemp || 0;
-      const absorbed = Math.min(temp, amt);
-      sheet.hptemp = temp - absorbed;
-      sheet.hp = Math.max(0, sheet.hp - (amt - absorbed));
-      $("hptemp").value = sheet.hptemp;
-    }
-    showHp();
-    save("hp");
-    if (!heal) save("hptemp");
-  };
-  $("btnDmg").onclick = () => applyDelta(false);
-  $("btnHeal").onclick = () => applyDelta(true);
-
   $("addAction").onclick = () => {
     const id = `${Date.now()}`;
     sheet.actions.push({ id, name: "", bonus: "", dice: "", note: "", type: "" });
@@ -1431,6 +1470,7 @@ function build(players) {
   buildBag();
   buildResources();
   buildLore();
+  // Marcar a caixa N preenche até N; desmarcar apaga dela em diante
   for (const kind of ["success", "fail"]) {
     const boxes = [0, 1, 2].map((i) => el("input", {
       type: "checkbox",
@@ -1447,7 +1487,7 @@ function build(players) {
   $("rollDeath").onclick = deathSave;
   $("hidden").checked = sheet.hidden;
   $("hidden").onchange = () => { sheet.hidden = $("hidden").checked; save(); };
-  if (players.gms?.includes(sheet.owner)) sheet.owner = "";
+  if (players.gms?.includes(sheet.owner)) sheet.owner = ""; // o GM escolhido pelo nome é o mesmo que "Só o mestre"
   $("owner").append(new Option("GM (só o mestre)", ""), ...players.map((p) => new Option(p.name, p.id)));
   if (sheet.owner && !players.some((p) => p.id === sheet.owner)) $("owner").append(new Option("Jogador desconectado", sheet.owner));
   $("owner").value = sheet.owner;
@@ -1477,6 +1517,7 @@ function build(players) {
   }
   labels.push([$("init"), () => `Init ${sign(mod("des"))}`]);
   $("init").onclick = () => rollInit();
+  // controles de modo, rolagem secreta e abas
   const pick = (selector, key, value) => document.querySelectorAll(selector).forEach((n) => n.classList.toggle("on", n.dataset[key] === value));
   const showTab = () => {
     pick("nav button", "tab", tab);
@@ -1511,7 +1552,7 @@ async function buildVision() {
     select.replaceChildren(...Object.entries(todas).map(([id, [nome, , , angulo = 360]]) => new Option(angulo < 360 ? `${nome} (cone ${angulo}°)` : nome, id)));
     $("coneRow").hidden = !(todas[v.luz]?.[3] < 360);
     select.value = todas[v.luz] ? v.luz : "nenhuma";
-    apagar.disabled = select.disabled || Boolean(LUZES[select.value]);
+    apagar.disabled = select.disabled || Boolean(LUZES[select.value]); // os tipos do livro ficam
   };
   salvar.onclick = async () => {
     const [nome, plena, penumbra] = campos.map((c) => c.value.trim());
@@ -1536,10 +1577,11 @@ async function buildVision() {
   $("visDark").onchange = () => set("escuro", Math.max(0, Number($("visDark").value) || 0));
   select.onchange = async () => { set("luz", select.value); await listar(); };
   $("visImg").onclick = async () => {
-    const id = tokenId;
+    const id = tokenId; // a seleção pode mudar enquanto a biblioteca está aberta
     warn("Abrindo a biblioteca de imagens…");
     try {
       const abrir = (busca) => OBR.assets.downloadImages(false, busca, "PROP");
+      // se o Owlbear recusar a busca ausente, tenta de novo com um espaço
       const imagens = await abrir(undefined).catch((e) => {
         if (!String(e?.error?.message ?? e?.message).includes("defaultSearch")) throw e;
         return abrir(" ");
@@ -1550,6 +1592,7 @@ async function buildVision() {
       const img = { url, mime, width, height };
       v.img = img;
       let visao;
+      // grava só a visão, sobre o que está no token agora (não sobre a ficha de quando o botão foi clicado)
       await OBR.scene.items.updateItems([id], (items) => {
         for (const item of items) {
           visao = { ...v, ...item.metadata[KEY].vision, img };
@@ -1570,6 +1613,7 @@ async function buildVision() {
     }
   };
   $("visImgDef").onclick = () => set("img", undefined);
+  // move só o desenho; a luz continua saindo do centro do token
   const mostrar = [];
   for (const [campo, chave, min, max, padrao] of [["visTam", "tam", 0.2, 3, 0.4], ["visDx", "dx", -3, 3, 0], ["visDy", "dy", -3, 3, 0]]) {
     const atual = () => v[chave] ?? padrao;
@@ -1629,6 +1673,7 @@ async function render() {
   const ac = acTracker(item?.metadata[HP_KEY]);
   const next = JSON.stringify([item?.id, item?.type, data, item?.metadata[HP_KEY], players.map((p) => [p.id, p.name]), item?.visible]);
   if (next === signature) return;
+  // não redesenha enquanto a pessoa digita na ficha do mesmo token
   const typing = document.activeElement?.matches("#sheet input:not([type=checkbox]), #sheet textarea, #msg textarea");
   if (typing && signature.startsWith(`["${item?.id}"`)) return;
   signature = next;
@@ -1660,6 +1705,7 @@ async function render() {
   for (const r of sheet.resources) pull(r, linked(owl, r.name));
   for (let n = 1; n <= 9; n++) {
     const t = linked(owl, slotName(n));
+    // uma Bar no Owl já cria o espaço na ficha
     if (t && (sheet.slots[n] || t.variant === "value-max")) pull((sheet.slots[n] ??= { max: 0, current: 0 }), t);
   }
   save = saver(item.id, sheet);
@@ -1667,28 +1713,31 @@ async function render() {
   const gms = [me, ...players.filter((p) => p.role === "GM").map((p) => p.id)];
   build(isGM ? Object.assign(players.filter((p) => p.role !== "GM"), { gms }) : []);
   buildVision();
+  // lembra quais grupos estão abertos quando a ficha é redesenhada
   document.querySelectorAll("#sheet details[data-k]").forEach((d) => {
     d.open = groups.get(d.dataset.k) ?? d.open;
     d.ontoggle = () => groups.set(d.dataset.k, d.open);
   });
   $("tokenHide").checked = item.visible === false;
   $("tokenHide").onchange = () => { const hide = $("tokenHide").checked; toToken((i) => (i.visible = !hide)); };
-  $("ac").parentElement.querySelector("small").textContent = ac ? "CA · OWL" : "CA";
+  $("ac").parentElement.querySelector("small").textContent = ac ? "CA · OWL" : "CA"; // mostra se há um tracker ligado
   const current = sheet, saveCurrent = save;
   $("backup").append(backupPanel(current, (loaded) => {
-    saveCurrent.cancel();
+    saveCurrent.cancel(); // uma edição pendente não pode sobrescrever a ficha carregada
     document.activeElement?.blur();
-    signature = "";
-    write(item.id, { ...current, ...loaded }, { hp: true, ac: true, all: true });
+    signature = ""; // força redesenhar a ficha
+    write(item.id, { ...current, ...loaded }, { hp: true, ac: true, all: true }); // mantém dono e "oculta" do token
   }));
   if (!isGM) document.querySelectorAll("#sheet .gm").forEach((n) => n.remove());
   if (!isGM && !mine) {
     $("msg").textContent = "Somente leitura.";
     document.querySelectorAll("#sheet input, #sheet select, #sheet textarea, #sheet button:not([data-tab])").forEach((n) => (n.disabled = true));
   }
-  const m = document.querySelector("main"); m.scrollTop = scroll; $("hud")?.classList.toggle("compact", scroll > 28);
+  document.querySelector("main").scrollTop = scroll;
+  if (scroll > 28) $("hud")?.classList.add("compact");
 }
 
+// Junta rajadas de eventos (ex.: arrastar tokens): um desenho por vez, sem resultado antigo por cima do novo
 let busy = false, again = false;
 async function refresh() {
   again = true;
@@ -1704,9 +1753,8 @@ async function refresh() {
 }
 
 OBR.onReady(async () => {
-  const targetH = Math.max(480, Math.min(920, Math.round(window.parent?.innerHeight ? window.parent.innerHeight * 0.92 : screen.availHeight - 120)));
-  OBR.action.setHeight(targetH).catch(console.error);
-  if (OBR.action.setWidth) OBR.action.setWidth(Math.min(440, Math.max(320, window.innerWidth || 380))).catch(() => {});
+  // janela mais alta, sem passar do tamanho da tela
+  OBR.action.setHeight(Math.max(500, Math.min(850, screen.availHeight - 220))).catch(console.error);
   const mainEl = document.querySelector("main");
   const syncCompact = () => {
     const hud = $("hud");
@@ -1727,7 +1775,7 @@ OBR.onReady(async () => {
     const novo = JSON.stringify(m[MINHAS] ?? {});
     if (novo === tipos) return;
     tipos = novo;
-    signature = "";
+    signature = ""; // redesenha para atualizar a lista de luzes
     refresh();
   });
   window.addEventListener("storage", showLog);
