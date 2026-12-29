@@ -410,6 +410,9 @@
   #actions .head > button { background: #33518f; border-color: #8fb0ff; }
   /* visor abaixo da vida: apenas leitura */
   #hud .hud-slots span.slot-dot { display: inline-block; flex: none; border-width: 1px; border-style: solid; border-radius: 999px; padding: 0; }
+  /* rola normalmente, sem mostrar a barra */
+  * { scrollbar-width: none; }
+  *::-webkit-scrollbar { display: none; }
 </style>
 <main>
 <div id="msg">Carregando...</div>
