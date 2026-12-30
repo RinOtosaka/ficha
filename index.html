@@ -638,7 +638,8 @@
     <label class="row">Volume dos efeitos <input id="vol" type="range" min="0" max="100"></label>
   </details>
   <div id="backup"></div>
-  <small class="ver">Ficha versão 5.45.0</small>
+  <details id="espaco" class="box group" data-k="espaco"><summary>Espaço da sala</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">Carregando...</pre></details>
+  <small class="ver">Ficha versão 5.47.0</small>
 </section>
 </template>
 <script type="module">
@@ -2099,5 +2100,27 @@ OBR.onReady(async () => {
   window.addEventListener("storage", showLog);
   showLog();
   refresh();
+});
+</script>
+
+<script type="module">
+import OBR from "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk@3.1.0/+esm";
+const bytes = (o) => new TextEncoder().encode(JSON.stringify(o)).length;
+// o bloco vem do modelo da ficha e é recriado a cada ficha aberta: procurar na hora
+async function mostrar() {
+  const pre = document.querySelector("#espaco pre");
+  if (!pre) return;
+  const meta = await OBR.room.getMetadata();
+  const itens = Object.entries(meta).map(([k, v]) => [k, bytes({ [k]: v })]).sort((a, b) => b[1] - a[1]);
+  const total = bytes(meta);
+  pre.textContent = [
+    `Total: ${total} de ~16000 bytes (${Math.round(total / 160)}%)`,
+    ...itens.map(([chave, n]) => `${n} bytes: ${chave}`),
+  ].join("\n");
+}
+OBR.onReady(() => {
+  OBR.room.onMetadataChange(mostrar);
+  document.addEventListener("toggle", (e) => { if (e.target.id === "espaco") mostrar(); }, true);
+  mostrar();
 });
 </script>
