@@ -619,11 +619,9 @@
       <label class="row">Visão no escuro (m, 0 = só o próprio quadrado) <input id="visDark" type="number" min="0" step="1.5"></label>
       <label class="row">Luz que carrega <select id="visLight"></select></label>
       <label class="row"><input id="visCego" type="checkbox"> Cego (desativa a visão)</label>
-      <small id="visFiltro" class="row"></small>
       <label class="row"><input id="visPb" type="checkbox"> Não vê cores (tela em preto e branco com o token selecionado)</label>
       <label class="row gm"><input id="visNight" type="checkbox"> Cena no escuro (vale para todos)</label>
       <div class="step" id="coneRow" hidden><span>Direção do cone</span><button id="visDirMenos" aria-label="Girar para a esquerda">−</button><b id="visDir"></b><button id="visDirMais" aria-label="Girar para a direita">+</button></div>
-      <label class="row"><input id="visSemIcone" type="checkbox"> Ocultar o ícone da luz (a luz continua)</label>
       <details class="sub" data-k="icone"><summary>Ajustar ícone da luz</summary><div class="row"><button id="visImg">Escolher imagem</button><button id="visImgDef">Chama padrão</button></div>
         <div class="step"><span>Tamanho</span><button id="visTamMenos" aria-label="Diminuir o tamanho">−</button><b id="visTam"></b><button id="visTamMais" aria-label="Aumentar o tamanho">+</button></div>
         <div class="step"><span>Horizontal</span><button id="visDxMenos" aria-label="Mover para a esquerda">−</button><b id="visDx"></b><button id="visDxMais" aria-label="Mover para a direita">+</button></div>
@@ -646,7 +644,7 @@
   </details>
   <div id="backup"></div>
   <details id="espaco" class="box group" data-k="espaco"><summary>Espaço da sala</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">Carregando...</pre></details>
-  <small class="ver">Ficha versão 5.60.0</small>
+  <small class="ver">Ficha versão 5.51.0</small>
 </section>
 </template>
 <script type="module">
@@ -1546,7 +1544,7 @@ function normalize(raw) {
   data.casting = { ability: ["int", "sab", "car"].includes(c.ability) ? c.ability : "", dc: number(c.dc, 0), atk: number(c.atk, 0), note: text(c.note) };
   data.inspiration = raw.inspiration === true;
   data.hptemp = Math.max(0, number(raw.hptemp, 0));
-  if (isObject(raw.vision)) data.vision = { on: raw.vision.on === true, cego: raw.vision.cego === true, pb: raw.vision.pb === true, semIcone: raw.vision.semIcone === true, escuro: Math.max(0, number(raw.vision.escuro, 0)), luz: text(raw.vision.luz) || "nenhuma" };
+  if (isObject(raw.vision)) data.vision = { on: raw.vision.on === true, cego: raw.vision.cego === true, pb: raw.vision.pb === true, escuro: Math.max(0, number(raw.vision.escuro, 0)), luz: text(raw.vision.luz) || "nenhuma" };
   if (data.vision && raw.vision.img?.url) data.vision.img = { url: text(raw.vision.img.url), mime: text(raw.vision.img.mime), width: number(raw.vision.img.width, 100), height: number(raw.vision.img.height, 100) };
   if (data.vision) for (const k of ["dx", "dy"]) data.vision[k] = Math.min(3, Math.max(-3, number(raw.vision[k], 0)));
   if (data.vision) data.vision.tam = Math.min(3, Math.max(0.2, number(raw.vision.tam, 0.4)));
@@ -1862,12 +1860,6 @@ function build(players) {
 }
 
 let luzAberta = false;
-function showFiltro() {
-  const alvo = $("visFiltro");
-  if (!alvo) return;
-  try { alvo.textContent = localStorage.getItem("ficha-filtro") ?? "filtro: sem resposta do background"; } catch {}
-}
-setInterval(showFiltro, 1000);
 async function buildVision() {
   const v = { on: false, escuro: 0, luz: "nenhuma", ...sheet.vision };
   const set = (key, value) => { v[key] = value; sheet.vision = { ...v }; save(); };
@@ -1875,7 +1867,6 @@ async function buildVision() {
   $("visDark").value = v.escuro;
   $("visCego").checked = v.cego === true;
   $("visPb").checked = v.pb === true;
-  $("visSemIcone").checked = v.semIcone === true;
   const select = $("visLight"), box = $("luzBox"), apagar = $("luzApagar");
   const campos = [$("luzNome"), $("luzPlena"), $("luzPen")], campoAng = $("luzAng"), salvar = $("luzSalvar");
   box.open = luzAberta;
@@ -1909,7 +1900,6 @@ async function buildVision() {
   $("visOn").onchange = () => set("on", $("visOn").checked);
   $("visCego").onchange = () => set("cego", $("visCego").checked);
   $("visPb").onchange = () => set("pb", $("visPb").checked);
-  $("visSemIcone").onchange = () => set("semIcone", $("visSemIcone").checked);
   $("visDark").onchange = () => set("escuro", Math.max(0, Number($("visDark").value) || 0));
   select.onchange = async () => { set("luz", select.value); await listar(); };
   $("visImg").onclick = async () => {

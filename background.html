@@ -92,86 +92,31 @@ const agendar = () => (fila = fila.then(conferir).catch(console.error));
 
 // "Não vê cores": filtro em preto e branco só na tela do mestre e do dono do token
 const SEM_CORES = "com.exemplo.ficha/sem-cores";
-const AMBIENTE = "com.exemplo.ficha/ambiente";
-const CINZA = "half4 main(float2 coord) { return half4(0.0, 0.0, 0.0, 1.0); }";
 let filaCor = Promise.resolve();
-let ultimaSelecao = []; // só selecionar outro personagem meu com ficha troca
+let ultimaSelecao = []; // só selecionar outro personagem troca; o resto não desliga
 async function filtrar() {
   if (!(await OBR.scene.isReady())) { ultimaSelecao = []; return; }
   const selecao = await OBR.player.getSelection();
-  const mestre = (await OBR.player.getRole()) === "GM";
-  // só conta token com ficha que seja meu (o mestre controla todos)
-  const meu = (i) => !!i.metadata[SHEET] && (mestre || i.metadata[SHEET].owner === OBR.player.id);
   if (selecao?.length) {
-    // selecionar mapa, objeto, token sem ficha ou de outro jogador não muda as cores
-    const escolhidos = (await OBR.scene.items.getItems(selecao)).filter(meu);
-    if (escolhidos.length) ultimaSelecao = escolhidos.map((i) => i.id);
+    // mapa, objetos, desenhos e luzes não contam como outro personagem
+    const personagens = (await OBR.scene.items.getItems(selecao))
+      .filter((i) => i.layer === "CHARACTER" || i.layer === "MOUNT" || i.metadata[SHEET]);
+    if (personagens.length) ultimaSelecao = personagens.map((i) => i.id);
   }
-  let tokens = ultimaSelecao.length ? (await OBR.scene.items.getItems(ultimaSelecao)).filter(meu) : [];
-  // jogador que ainda não selecionou o próprio personagem: vale a ficha dos tokens dele
-  if (!tokens.length && !mestre) tokens = await OBR.scene.items.getItems(meu);
-  // no escuro com neblina preenchida, quem tem a visão controlada pela ficha vê em cinza fora das luzes
-  const escuro = (await OBR.scene.getMetadata())[AMBIENTE] === "escuro" && (await OBR.scene.fog.getFilled());
-  const meus = tokens.map((t) => t.metadata[SHEET]);
-  // "Não vê cores" vale sempre: tela toda cinza, sem exceção para tochas
-  const semCor = meus.some((f) => f.vision?.pb);
-  // no escuro (com ou sem visão no escuro): cinza, menos onde há luz
-  const noEscuro = !semCor && escuro && meus.some((f) => f.vision?.on);
-  const sksl = semCor ? CINZA : noEscuro ? await coresNasTochas() : "";
-  // diagnóstico mostrado em "Visão e luz"
-  const luzesAcesas = sksl.split("a = min(").length - 1;
-  try {
-    localStorage.setItem("ficha-filtro", `filtro 5.60.0 | ${semCor ? "preto e branco total (não vê cores)" : noEscuro ? `escuro, luzes com abertura: ${luzesAcesas}` : "desligado"} | cena no escuro com neblina: ${escuro ? "sim" : "não"} | meus tokens: ${meus.length}`);
-  } catch {}
+  const ids = ultimaSelecao;
+  const mestre = (await OBR.player.getRole()) === "GM";
+  const tokens = ids.length ? await OBR.scene.items.getItems(ids) : [];
+  const ligar = tokens.some((t) => t.metadata[SHEET]?.vision?.pb && (mestre || t.metadata[SHEET].owner === OBR.player.id));
   const atuais = await OBR.scene.local.getItems((i) => i.metadata[SEM_CORES]);
-  if (atuais.length === (sksl ? 1 : 0) && atuais[0]?.metadata[SEM_CORES] === (sksl || undefined)) return;
-  // o novo entra antes de o antigo sair, para a tela não piscar colorida
-  if (sksl) {
-    const efeito = buildEffect().effectType("VIEWPORT"); // nele, coord já é a posição no mapa
-    // o cinza total só mistura a saturação; o das tochas redesenha a própria cena
-    await OBR.scene.local.addItems([efeito.layer("POST_PROCESS").blendMode(noEscuro ? "SRC_OVER" : "SATURATION").sksl(sksl)
-      .metadata({ [SEM_CORES]: sksl }).disableHit(true).locked(true).build()]);
+  if (!ligar) {
+    if (atuais.length) await OBR.scene.local.deleteItems(atuais.map((i) => i.id));
+  } else if (!atuais.length) {
+    // saturação zero por cima de tudo: mantém o brilho e tira as cores
+    await OBR.scene.local.addItems([buildEffect()
+      .effectType("VIEWPORT").layer("POST_PROCESS").blendMode("SATURATION")
+      .sksl("half4 main(float2 coord) { return half4(0.0, 0.0, 0.0, 1.0); }")
+      .metadata({ [SEM_CORES]: true }).disableHit(true).locked(true).build()]);
   }
-  if (atuais.length) await OBR.scene.local.deleteItems(atuais.map((i) => i.id));
-}
-
-// Para onde o cone aponta com rotação 0, em graus: 0 = direita, 90 = baixo, 180 = esquerda, -90 = cima
-const FRENTE = 90;
-
-// Cinza no mapa todo, menos na área iluminada (plena e penumbra, círculo ou cone) das tochas da ficha
-async function coresNasTochas() {
-  const { tiposDeLuz } = await import("./visao.js?v=5520");
-  const luzes = await tiposDeLuz(OBR);
-  const dpi = await OBR.scene.grid.getDpi();
-  const n = (x) => x.toFixed(2);
-  const acesas = await OBR.scene.items.getItems((i) => i.visible && i.metadata[SHEET]?.vision?.on);
-  const furos = acesas.map((t) => {
-    const [, plena = 0, penumbra = 0, angulo = 360] = luzes[t.metadata[SHEET].vision.luz] ?? [];
-    if (!(plena + penumbra)) return "";
-    const meio = (t.image && t.grid ? (t.image.width / t.grid.dpi) * Math.abs(t.scale.x) : 1) / 2;
-    const raio = ((plena + penumbra) / 1.5 + meio + 0.2) * dpi;
-    const centro = `float2(${n(t.position.x)}, ${n(t.position.y)})`;
-    const fora = `smoothstep(${n(raio - dpi * 0.15)}, ${n(raio + dpi * 0.15)}, distance(p, ${centro}))`;
-    // borda: distância até o limite da luz (marca vermelha temporária, para conferir a posição)
-    const marca = `  borda = min(borda, abs(distance(p, ${centro}) - ${n(raio)}));\n`;
-    if (angulo >= 360) return `  a = min(a, ${fora});\n${marca}`;
-    const rumo = (((t.rotation ?? 0) + (t.metadata[SHEET].vision.dir ?? 0) + FRENTE) * Math.PI) / 180;
-    const meia = (angulo * Math.PI) / 360;
-    // ângulo entre o ponto e o eixo do cone: fora da abertura continua cinza
-    const desvio = `acos(clamp(dot(normalize(p - ${centro} + 0.001), float2(${Math.cos(rumo).toFixed(5)}, ${Math.sin(rumo).toFixed(5)})), -1.0, 1.0))`;
-    return `  a = min(a, max(${fora}, smoothstep(${(meia - 0.03).toFixed(4)}, ${(meia + 0.03).toFixed(4)}, ${desvio})));\n${marca}`;
-  }).join("");
-  return `uniform shader scene;
-uniform mat3 modelView;
-half4 main(float2 coord) {
-  float2 p = coord;
-  float a = 1.0;
-  float borda = 1000000.0;
-${furos}  if (borda < ${n(dpi * 0.04)}) return half4(1.0, 0.0, 0.0, 1.0);
-  half4 cor = scene.eval((vec3(coord, 1) * modelView).xy);
-  half cinza = dot(cor.rgb, half3(0.3, 0.59, 0.11));
-  return half4(mix(cor.rgb, half3(cinza), a), 1.0);
-}`;
 }
 const colorir = () => (filaCor = filaCor.then(filtrar).catch(console.error));
 
@@ -179,10 +124,6 @@ OBR.onReady(async () => {
   OBR.player.onChange(colorir);
   OBR.scene.items.onChange(colorir);
   OBR.scene.onReadyChange(colorir);
-  OBR.scene.onMetadataChange(colorir);
-  OBR.scene.fog.onChange(colorir);
-  OBR.scene.grid.onChange(colorir);
-  OBR.room.onMetadataChange(colorir);
   colorir();
   const gm = (await OBR.player.getRole()) === "GM";
   import(`./visao.js?t=${Date.now()}`).then((m) => m.iniciarVisao(OBR, gm, buildShape, buildImage)).catch(console.error);
