@@ -109,13 +109,13 @@ async function filtrar() {
   const ids = ultimaSelecao;
   const mestre = (await OBR.player.getRole()) === "GM";
   const tokens = ids.length ? await OBR.scene.items.getItems(ids) : [];
-  // no escuro com neblina preenchida, quem tem visão no escuro pela ficha também vê em cinza
+  // no escuro com neblina preenchida, quem tem a visão controlada pela ficha vê em cinza fora das luzes
   const escuro = (await OBR.scene.getMetadata())[AMBIENTE] === "escuro" && (await OBR.scene.fog.getFilled());
   const meus = tokens.map((t) => t.metadata[SHEET]).filter((f) => f && (mestre || f.owner === OBR.player.id));
   // "Não vê cores" vale sempre: tela toda cinza, sem exceção para tochas
   const semCor = meus.some((f) => f.vision?.pb);
-  // visão no escuro: cinza, menos onde há luz
-  const noEscuro = !semCor && escuro && meus.some((f) => f.vision?.on && f.vision.escuro > 0);
+  // no escuro (com ou sem visão no escuro): cinza, menos onde há luz
+  const noEscuro = !semCor && escuro && meus.some((f) => f.vision?.on);
   const sksl = semCor ? CINZA : noEscuro ? await coresNasTochas() : "";
   const atuais = await OBR.scene.local.getItems((i) => i.metadata[SEM_CORES]);
   if (atuais.length === (sksl ? 1 : 0) && atuais[0]?.metadata[SEM_CORES] === (sksl || undefined)) return;
