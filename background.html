@@ -93,7 +93,6 @@ const agendar = () => (fila = fila.then(conferir).catch(console.error));
 // "Não vê cores": filtro em preto e branco só na tela do mestre e do dono do token
 const SEM_CORES = "com.exemplo.ficha/sem-cores";
 const AMBIENTE = "com.exemplo.ficha/ambiente";
-const MEIO_MAPA = 100000; // o efeito preso ao mapa cobre de -100000 a +100000
 const CINZA = "half4 main(float2 coord) { return half4(0.0, 0.0, 0.0, 1.0); }";
 let filaCor = Promise.resolve();
 let ultimaSelecao = []; // só selecionar outro personagem meu com ficha troca
@@ -123,8 +122,7 @@ async function filtrar() {
   if (atuais.length === (sksl ? 1 : 0) && atuais[0]?.metadata[SEM_CORES] === (sksl || undefined)) return;
   // o novo entra antes de o antigo sair, para a tela não piscar colorida
   if (sksl) {
-    const efeito = buildEffect().effectType(noEscuro ? "STANDALONE" : "VIEWPORT");
-    if (noEscuro) efeito.position({ x: -MEIO_MAPA, y: -MEIO_MAPA }).width(2 * MEIO_MAPA).height(2 * MEIO_MAPA);
+    const efeito = buildEffect().effectType("VIEWPORT"); // nele, coord já é a posição no mapa
     await OBR.scene.local.addItems([efeito.layer("POST_PROCESS").blendMode("SATURATION").sksl(sksl)
       .metadata({ [SEM_CORES]: sksl }).disableHit(true).locked(true).build()]);
   }
@@ -156,7 +154,7 @@ async function coresNasTochas() {
     return `  a = min(a, max(${fora}, smoothstep(${(meia - 0.03).toFixed(4)}, ${(meia + 0.03).toFixed(4)}, ${desvio})));\n`;
   }).join("");
   return `half4 main(float2 coord) {
-  float2 p = coord - float2(${n(MEIO_MAPA)}, ${n(MEIO_MAPA)});
+  float2 p = coord;
   float a = 1.0;
 ${furos}  return half4(0.0, 0.0, 0.0, a);
 }`;
