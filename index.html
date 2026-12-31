@@ -619,6 +619,7 @@
       <label class="row">Visão no escuro (m, 0 = só o próprio quadrado) <input id="visDark" type="number" min="0" step="1.5"></label>
       <label class="row">Luz que carrega <select id="visLight"></select></label>
       <label class="row"><input id="visCego" type="checkbox"> Cego (desativa a visão)</label>
+      <small id="visFiltro" class="row"></small>
       <label class="row"><input id="visPb" type="checkbox"> Não vê cores (tela em preto e branco com o token selecionado)</label>
       <label class="row gm"><input id="visNight" type="checkbox"> Cena no escuro (vale para todos)</label>
       <div class="step" id="coneRow" hidden><span>Direção do cone</span><button id="visDirMenos" aria-label="Girar para a esquerda">−</button><b id="visDir"></b><button id="visDirMais" aria-label="Girar para a direita">+</button></div>
@@ -645,7 +646,7 @@
   </details>
   <div id="backup"></div>
   <details id="espaco" class="box group" data-k="espaco"><summary>Espaço da sala</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">Carregando...</pre></details>
-  <small class="ver">Ficha versão 5.58.0</small>
+  <small class="ver">Ficha versão 5.59.0</small>
 </section>
 </template>
 <script type="module">
@@ -1861,6 +1862,12 @@ function build(players) {
 }
 
 let luzAberta = false;
+function showFiltro() {
+  const alvo = $("visFiltro");
+  if (!alvo) return;
+  try { alvo.textContent = localStorage.getItem("ficha-filtro") ?? "filtro: sem resposta do background"; } catch {}
+}
+setInterval(showFiltro, 1000);
 async function buildVision() {
   const v = { on: false, escuro: 0, luz: "nenhuma", ...sheet.vision };
   const set = (key, value) => { v[key] = value; sheet.vision = { ...v }; save(); };

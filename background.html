@@ -118,6 +118,11 @@ async function filtrar() {
   // no escuro (com ou sem visão no escuro): cinza, menos onde há luz
   const noEscuro = !semCor && escuro && meus.some((f) => f.vision?.on);
   const sksl = semCor ? CINZA : noEscuro ? await coresNasTochas() : "";
+  // diagnóstico mostrado em "Visão e luz"
+  const luzesAcesas = sksl.split("a = min(").length - 1;
+  try {
+    localStorage.setItem("ficha-filtro", `filtro 5.59.0 | ${semCor ? "preto e branco total (não vê cores)" : noEscuro ? `escuro, luzes com abertura: ${luzesAcesas}` : "desligado"} | cena no escuro com neblina: ${escuro ? "sim" : "não"} | meus tokens: ${meus.length}`);
+  } catch {}
   const atuais = await OBR.scene.local.getItems((i) => i.metadata[SEM_CORES]);
   if (atuais.length === (sksl ? 1 : 0) && atuais[0]?.metadata[SEM_CORES] === (sksl || undefined)) return;
   // o novo entra antes de o antigo sair, para a tela não piscar colorida
