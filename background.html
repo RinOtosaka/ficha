@@ -112,9 +112,11 @@ async function filtrar() {
   // no escuro com neblina preenchida, quem tem visão no escuro pela ficha também vê em cinza
   const escuro = (await OBR.scene.getMetadata())[AMBIENTE] === "escuro" && (await OBR.scene.fog.getFilled());
   const meus = tokens.map((t) => t.metadata[SHEET]).filter((f) => f && (mestre || f.owner === OBR.player.id));
-  const noEscuro = escuro && meus.some((f) => f.vision?.on && (f.vision.pb || f.vision.escuro > 0));
-  const ligar = noEscuro || meus.some((f) => f.vision?.pb);
-  const sksl = !ligar ? "" : noEscuro ? await coresNasTochas() : CINZA;
+  // "Não vê cores" vale sempre: tela toda cinza, sem exceção para tochas
+  const semCor = meus.some((f) => f.vision?.pb);
+  // visão no escuro: cinza, menos onde há luz
+  const noEscuro = !semCor && escuro && meus.some((f) => f.vision?.on && f.vision.escuro > 0);
+  const sksl = semCor ? CINZA : noEscuro ? await coresNasTochas() : "";
   const atuais = await OBR.scene.local.getItems((i) => i.metadata[SEM_CORES]);
   if (atuais.length === (sksl ? 1 : 0) && atuais[0]?.metadata[SEM_CORES] === (sksl || undefined)) return;
   // o novo entra antes de o antigo sair, para a tela não piscar colorida
@@ -130,7 +132,7 @@ async function filtrar() {
 // Para onde o cone aponta com rotação 0, em graus: 0 = direita, 90 = baixo, 180 = esquerda, -90 = cima
 const FRENTE = 90;
 
-// Cinza no mapa todo, menos na luz plena (círculo ou cone) das tochas da ficha
+// Cinza no mapa todo, menos na área iluminada (plena e penumbra, círculo ou cone) das tochas da ficha
 async function coresNasTochas() {
   const { tiposDeLuz } = await import("./visao.js?v=5520");
   const luzes = await tiposDeLuz(OBR);
@@ -138,10 +140,10 @@ async function coresNasTochas() {
   const n = (x) => x.toFixed(2);
   const acesas = await OBR.scene.items.getItems((i) => i.visible && i.metadata[SHEET]?.vision?.on);
   const furos = acesas.map((t) => {
-    const [, plena = 0, , angulo = 360] = luzes[t.metadata[SHEET].vision.luz] ?? [];
-    if (!plena) return "";
+    const [, plena = 0, penumbra = 0, angulo = 360] = luzes[t.metadata[SHEET].vision.luz] ?? [];
+    if (!(plena + penumbra)) return "";
     const meio = (t.image && t.grid ? (t.image.width / t.grid.dpi) * Math.abs(t.scale.x) : 1) / 2;
-    const raio = (plena / 1.5 + meio + 0.2) * dpi;
+    const raio = ((plena + penumbra) / 1.5 + meio + 0.2) * dpi;
     const centro = `float2(${n(t.position.x)}, ${n(t.position.y)})`;
     const fora = `smoothstep(${n(raio - dpi * 0.15)}, ${n(raio + dpi * 0.15)}, distance(p, ${centro}))`;
     if (angulo >= 360) return `  a = min(a, ${fora});\n`;
