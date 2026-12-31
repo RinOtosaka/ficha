@@ -1,7 +1,7 @@
 <!doctype html>
 <meta charset="utf-8">
 <script type="module">
-import OBR, { buildShape, buildImage } from "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk@3.1.0/+esm";
+import OBR, { buildShape, buildImage, buildEffect } from "https://cdn.jsdelivr.net/npm/@owlbear-rodeo/sdk@3.1.0/+esm";
 // o ?t= impede que o navegador use uma cópia antiga do sons.js
 const sons = import(`./sons.js?t=${Date.now()}`);
 
@@ -90,7 +90,33 @@ async function conferir() {
 }
 const agendar = () => (fila = fila.then(conferir).catch(console.error));
 
+// "Não vê cores": filtro em preto e branco só na tela do mestre e do dono do token
+const SEM_CORES = "com.exemplo.ficha/sem-cores";
+let filaCor = Promise.resolve();
+async function filtrar() {
+  if (!(await OBR.scene.isReady())) return;
+  const ids = (await OBR.player.getSelection()) ?? [];
+  const mestre = (await OBR.player.getRole()) === "GM";
+  const tokens = ids.length ? await OBR.scene.items.getItems(ids) : [];
+  const ligar = tokens.some((t) => t.metadata[SHEET]?.vision?.pb && (mestre || t.metadata[SHEET].owner === OBR.player.id));
+  const atuais = await OBR.scene.local.getItems((i) => i.metadata[SEM_CORES]);
+  if (!ligar) {
+    if (atuais.length) await OBR.scene.local.deleteItems(atuais.map((i) => i.id));
+  } else if (!atuais.length) {
+    // saturação zero por cima de tudo: mantém o brilho e tira as cores
+    await OBR.scene.local.addItems([buildEffect()
+      .effectType("VIEWPORT").layer("POST_PROCESS").blendMode("SATURATION")
+      .sksl("half4 main(float2 coord) { return half4(0.0, 0.0, 0.0, 1.0); }")
+      .metadata({ [SEM_CORES]: true }).disableHit(true).locked(true).build()]);
+  }
+}
+const colorir = () => (filaCor = filaCor.then(filtrar).catch(console.error));
+
 OBR.onReady(async () => {
+  OBR.player.onChange(colorir);
+  OBR.scene.items.onChange(colorir);
+  OBR.scene.onReadyChange(colorir);
+  colorir();
   const gm = (await OBR.player.getRole()) === "GM";
   import(`./visao.js?t=${Date.now()}`).then((m) => m.iniciarVisao(OBR, gm, buildShape, buildImage)).catch(console.error);
   if ((await OBR.player.getRole()) === "GM") {
