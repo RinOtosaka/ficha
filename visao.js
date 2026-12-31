@@ -112,7 +112,9 @@ export function iniciarVisao(OBR, isGM, _buildShape, buildImage) {
     // deslocado por dx/dy (em quadrados; positivo = direita / baixo)
     const padrao = { url: new URL("tocha.svg", import.meta.url).href.split("?")[0], mime: "image/svg+xml", width: 100, height: 100 };
     for (const q of quero.values()) {
-      q.img = q.token.metadata[SHEET].vision.img ?? padrao;
+      // ícone oculto: o item continua existindo (é ele que emite a luz), só com um desenho vazio
+      const v = q.token.metadata[SHEET].vision;
+      q.img = v.semIcone ? { ...padrao, url: new URL("vazio.svg", import.meta.url).href.split("?")[0] } : v.img ?? padrao;
       const { dx = 0, dy = 0, tam = ICONE } = q.token.metadata[SHEET].vision;
       const dpi = Math.max(q.img.width, q.img.height) / tam;
       const desvio = (meio(q.token) - ICONE / 2) * dpi;
