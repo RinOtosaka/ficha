@@ -96,22 +96,24 @@ const AMBIENTE = "com.exemplo.ficha/ambiente";
 const MEIO_MAPA = 100000; // o efeito preso ao mapa cobre de -100000 a +100000
 const CINZA = "half4 main(float2 coord) { return half4(0.0, 0.0, 0.0, 1.0); }";
 let filaCor = Promise.resolve();
-let ultimaSelecao = []; // só selecionar outro personagem troca; o resto não desliga
+let ultimaSelecao = []; // só selecionar outro personagem meu com ficha troca
 async function filtrar() {
   if (!(await OBR.scene.isReady())) { ultimaSelecao = []; return; }
   const selecao = await OBR.player.getSelection();
-  if (selecao?.length) {
-    // mapa, objetos, desenhos e luzes não contam como outro personagem
-    const personagens = (await OBR.scene.items.getItems(selecao))
-      .filter((i) => i.layer === "CHARACTER" || i.layer === "MOUNT" || i.metadata[SHEET]);
-    if (personagens.length) ultimaSelecao = personagens.map((i) => i.id);
-  }
-  const ids = ultimaSelecao;
   const mestre = (await OBR.player.getRole()) === "GM";
-  const tokens = ids.length ? await OBR.scene.items.getItems(ids) : [];
+  // só conta token com ficha que seja meu (o mestre controla todos)
+  const meu = (i) => !!i.metadata[SHEET] && (mestre || i.metadata[SHEET].owner === OBR.player.id);
+  if (selecao?.length) {
+    // selecionar mapa, objeto, token sem ficha ou de outro jogador não muda as cores
+    const escolhidos = (await OBR.scene.items.getItems(selecao)).filter(meu);
+    if (escolhidos.length) ultimaSelecao = escolhidos.map((i) => i.id);
+  }
+  let tokens = ultimaSelecao.length ? (await OBR.scene.items.getItems(ultimaSelecao)).filter(meu) : [];
+  // jogador que ainda não selecionou o próprio personagem: vale a ficha dos tokens dele
+  if (!tokens.length && !mestre) tokens = await OBR.scene.items.getItems(meu);
   // no escuro com neblina preenchida, quem tem a visão controlada pela ficha vê em cinza fora das luzes
   const escuro = (await OBR.scene.getMetadata())[AMBIENTE] === "escuro" && (await OBR.scene.fog.getFilled());
-  const meus = tokens.map((t) => t.metadata[SHEET]).filter((f) => f && (mestre || f.owner === OBR.player.id));
+  const meus = tokens.map((t) => t.metadata[SHEET]);
   // "Não vê cores" vale sempre: tela toda cinza, sem exceção para tochas
   const semCor = meus.some((f) => f.vision?.pb);
   // no escuro (com ou sem visão no escuro): cinza, menos onde há luz
