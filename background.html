@@ -93,11 +93,16 @@ const agendar = () => (fila = fila.then(conferir).catch(console.error));
 // "Não vê cores": filtro em preto e branco só na tela do mestre e do dono do token
 const SEM_CORES = "com.exemplo.ficha/sem-cores";
 let filaCor = Promise.resolve();
-let ultimaSelecao = []; // ficar sem seleção não desliga o filtro
+let ultimaSelecao = []; // só selecionar outro personagem troca; o resto não desliga
 async function filtrar() {
   if (!(await OBR.scene.isReady())) { ultimaSelecao = []; return; }
   const selecao = await OBR.player.getSelection();
-  if (selecao?.length) ultimaSelecao = selecao;
+  if (selecao?.length) {
+    // mapa, objetos, desenhos e luzes não contam como outro personagem
+    const personagens = (await OBR.scene.items.getItems(selecao))
+      .filter((i) => i.layer === "CHARACTER" || i.layer === "MOUNT" || i.metadata[SHEET]);
+    if (personagens.length) ultimaSelecao = personagens.map((i) => i.id);
+  }
   const ids = ultimaSelecao;
   const mestre = (await OBR.player.getRole()) === "GM";
   const tokens = ids.length ? await OBR.scene.items.getItems(ids) : [];
