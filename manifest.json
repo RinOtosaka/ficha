@@ -1,6 +1,6 @@
 {
   "name": "Ficha D&D 5e",
-  "version": "5.54.0",
+  "version": "5.56.0",
   "permissions": [
     {
       "name": "autoplay",
@@ -8,11 +8,11 @@
     }
   ],
   "manifest_version": 1,
-  "background_url": "/ficha/background.html?v=5540",
+  "background_url": "/ficha/background.html?v=5560",
   "action": {
     "title": "Ficha D&D 5e",
     "icon": "/ficha/icon.svg",
-    "popover": "/ficha/index.html?v=5540",
+    "popover": "/ficha/index.html?v=5560",
     "width": 380,
     "height": 850
   }
