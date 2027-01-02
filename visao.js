@@ -35,6 +35,8 @@ const meio = (i) => (i.image && i.grid ? (i.image.width / i.grid.dpi) * Math.abs
 
 export function iniciarVisao(OBR, isGM, _buildShape, buildImage) {
   let fila = Promise.resolve();
+  // meio real do desenho: depois do Replace Image, position pode não ser o centro
+  const centroDe = async (id) => (await OBR.scene.items.getItemBounds([id])).center;
 
   async function aplicar() {
     if (!(await OBR.scene.isReady())) return;
@@ -90,7 +92,8 @@ export function iniciarVisao(OBR, isGM, _buildShape, buildImage) {
     const presos = await api.getItems((i) => i.metadata[chave]);
     if (!presos.length) return;
     const ids = new Set(presos.map((p) => p.attachedTo));
-    const pos = new Map((await OBR.scene.items.getItems((i) => ids.has(i.id))).map((i) => [i.id, i.position]));
+    const tokens = await OBR.scene.items.getItems((i) => ids.has(i.id));
+    const pos = new Map(await Promise.all(tokens.map(async (i) => [i.id, await centroDe(i.id)])));
     const fora = presos.filter((p) => {
       const alvo = pos.get(p.attachedTo);
       return alvo && Math.hypot(alvo.x - p.position.x, alvo.y - p.position.y) > 0.5;
@@ -123,7 +126,10 @@ export function iniciarVisao(OBR, isGM, _buildShape, buildImage) {
       const x = desvio + dx * dpi, y = desvio + dy * dpi;
       const c = Math.cos((dir * Math.PI) / 180), s = Math.sin((dir * Math.PI) / 180);
       q.grid = { dpi, offset: { x: q.img.width / 2 - (x * c + y * s), y: q.img.height / 2 - (y * c - x * s) } };
-      q.marca = `fundo|${BORDA}|${q.angulo}|${dir}|${q.img.url}|${dpi}|${q.grid.offset.x}|${q.grid.offset.y}`;
+      q.marca = `fundo|${BORDA}|${q.angulo}|${dir}|${q.img.url}|${dpi}|${q.grid.offset.x}|${q.grid.offset.y}`
+        // trocar a imagem do token recria a luz
+        + `|${q.token.image?.url}|${q.token.grid?.dpi}|${q.token.grid?.offset.x}|${q.token.grid?.offset.y}`;
+      q.centro = await centroDe(q.token.id);
     }
     const atuais = await OBR.scene.items.getItems((i) => i.metadata[TOCHA]);
     const apagar = [], mudar = new Map(), tem = new Set();
@@ -141,9 +147,9 @@ export function iniciarVisao(OBR, isGM, _buildShape, buildImage) {
         d.rotation = mudar.get(d.id).rot;
       }
     });
-    const criar = [...quero].filter(([id]) => !tem.has(id)).map(([id, { token, range, img, grid, marca, angulo, rot }]) =>
+    const criar = [...quero].filter(([id]) => !tem.has(id)).map(([id, { token, centro, range, img, grid, marca, angulo, rot }]) =>
       buildImage({ url: img.url, mime: img.mime, width: img.width, height: img.height }, grid)
-        .name("Luz da ficha").position(token.position).rotation(rot).attachedTo(id)
+        .name("Luz da ficha").position(centro).rotation(rot).attachedTo(id)
         .disableAttachmentBehavior(angulo < 360 ? ["SCALE"] : ["SCALE", "ROTATION"])
         .layer("ATTACHMENT").locked(true).disableHit(true).visible(token.visible)
         // no fundo da camada, para não cobrir as barras do Owl Trackers
